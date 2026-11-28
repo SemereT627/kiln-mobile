@@ -1,43 +1,75 @@
 export type ThemeColors = typeof lightColors;
 
+// MoonRow tokens, same as kiln-web's app/globals.css (oklch converted to hex):
+// grey page, white borderless cards, navy "ink" for chips and the active tab,
+// terracotta primary for the main action only.
 export const lightColors = {
+  /** Button and chip fills (white text on top). */
   primary: "#b35025",
-  primaryDark: "#953400",
-  primarySoft: "#feeee8",
-  success: "#059669",
-  successSoft: "#ecfdf5",
-  warning: "#d97706",
-  warningSoft: "#fffbeb",
-  danger: "#dc2626",
-  dangerSoft: "#fef2f2",
-  text: "#0f172a",
-  textMuted: "#64748b",
-  textFaint: "#94a3b8",
-  border: "#e6e9ef",
-  borderStrong: "#d7dce4",
+  /** Primary used as text or an icon on a card or the page. */
+  primaryText: "#b35025",
+  primarySoft: "#ffe1d2",
+  onPrimarySoft: "#8a3712",
+  ink: "#16213a",
+  onInk: "#ffffff",
+  /** Secondary text on an ink surface (cart bar). */
+  onInkMuted: "#cbd1df",
+  /** "Synced" dot. */
+  live: "#009b58",
+  success: "#00794a",
+  successSoft: "#e6f6ee",
+  warning: "#8a5300",
+  warningSoft: "#fff3dc",
+  danger: "#b40009",
+  dangerSoft: "#fde8e8",
+  text: "#16181d",
+  textMuted: "#5b5b5b",
+  textFaint: "#8f8f8f",
+  border: "#e5e5e5",
   surface: "#ffffff",
-  surfaceMuted: "#f4f6f9",
-  background: "#f8f9fb",
+  surfaceMuted: "#f5f5f5",
+  background: "#f1f2f4",
+  scrim: "rgba(22,33,58,0.45)",
+  chartApproved: "#b35025",
+  chartRejected: "#a5a5a5",
 };
 
 export const darkColors: ThemeColors = {
-  primary: "#df784e",
-  primaryDark: "#fb9167",
-  primarySoft: "#411e0f",
-  success: "#34d399",
-  successSoft: "#0f2b23",
-  warning: "#fbbf24",
-  warningSoft: "#2e2308",
-  danger: "#f87171",
-  dangerSoft: "#3a1414",
-  text: "#f1f5f9",
-  textMuted: "#94a3b8",
-  textFaint: "#64748b",
-  border: "#27303f",
-  borderStrong: "#39424f",
-  surface: "#161b24",
-  surfaceMuted: "#1f2530",
-  background: "#0b0e13",
+  primary: "#bd5429",
+  primaryText: "#ef8a60",
+  primarySoft: "#481803",
+  onPrimarySoft: "#f39f7f",
+  ink: "#cbd1df",
+  onInk: "#141922",
+  onInkMuted: "#3a4152",
+  live: "#00b66d",
+  success: "#3fd18f",
+  successSoft: "rgba(0,182,109,0.16)",
+  warning: "#ffbe4d",
+  warningSoft: "rgba(255,167,20,0.16)",
+  danger: "#ff8a8c",
+  dangerSoft: "rgba(255,100,103,0.16)",
+  text: "#fafafa",
+  textMuted: "#ababab",
+  textFaint: "#7a7876",
+  border: "rgba(255,255,255,0.08)",
+  surface: "#191715",
+  surfaceMuted: "#272523",
+  background: "#0e0c0b",
+  scrim: "rgba(0,0,0,0.6)",
+  chartApproved: "#df784e",
+  chartRejected: "#6b6967",
+};
+
+// Inter for text, Geist Mono for prices and quantities — same as kiln-web.
+// Each weight is its own family: never pair these with fontWeight.
+export const fonts = {
+  regular: "Inter_400Regular",
+  medium: "Inter_500Medium",
+  semibold: "Inter_600SemiBold",
+  bold: "Inter_700Bold",
+  mono: "GeistMono_500Medium",
+  monoSemibold: "GeistMono_600SemiBold",
 };
 
 export const spacing = {
@@ -53,32 +85,28 @@ export const radius = {
   sm: 8,
   md: 12,
   lg: 16,
-  xl: 22,
+  card: 20,
+  sheet: 28,
   pill: 999,
 };
 
 export function getShadow(scheme: "light" | "dark") {
-  const opacityScale = scheme === "dark" ? 1.6 : 1;
   return {
-    card: {
-      shadowColor: "#000000",
-      shadowOpacity: 0.06 * opacityScale,
-      shadowRadius: 10,
-      shadowOffset: { width: 0, height: 3 },
-      elevation: 2,
-    },
-    floating: {
-      shadowColor: "#000000",
-      shadowOpacity: 0.18 * opacityScale,
-      shadowRadius: 16,
-      shadowOffset: { width: 0, height: 8 },
-      elevation: 8,
-    },
+    floating:
+      scheme === "dark"
+        ? {
+            shadowColor: "#000000",
+            shadowOpacity: 0.5,
+            shadowRadius: 16,
+            shadowOffset: { width: 0, height: 8 },
+            elevation: 10,
+          }
+        : {
+            shadowColor: "#16213a",
+            shadowOpacity: 0.12,
+            shadowRadius: 16,
+            shadowOffset: { width: 0, height: 8 },
+            elevation: 8,
+          },
   };
 }
-
-/** @deprecated Static light-mode fallback — prefer useTheme() so styles react
- * to the user's theme choice. Kept only for call sites not yet migrated. */
-export const colors = lightColors;
-/** @deprecated see `colors` above. */
-export const shadow = getShadow("light");

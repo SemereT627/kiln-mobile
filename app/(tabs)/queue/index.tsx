@@ -1,18 +1,17 @@
 import { useCallback, useMemo, useState } from "react";
-import { View, Text, FlatList, Pressable, StyleSheet } from "react-native";
-import { RefreshControl } from "react-native";
+import { View, Text, FlatList, Pressable, StyleSheet, RefreshControl } from "react-native";
 import { useFocusEffect, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { discardOrder, getSyncIssue, type PendingOrder, type SyncIssue } from "@/lib/db";
 import { useOrders } from "@/hooks/use-orders";
 import { useAuth } from "@/context/auth-context";
-import { OrderCard } from "@/components/order-card";
+import { OrderCard, orderTotal } from "@/components/order-card";
 import { OrderDetailSheet } from "@/components/order-detail-sheet";
 import { OrderDateFilter, type DateFilter } from "@/components/order-date-filter";
+import { DashedLine, IconChip, ScreenHeader, bothCalendars, money } from "@/components/moonrow";
 import { useTheme } from "@/context/theme-context";
-import { radius, spacing } from "@/constants/theme";
-import type { ThemeColors } from "@/constants/theme";
+import { fonts, radius, type ThemeColors } from "@/constants/theme";
 import { groupOrdersByDate, type OrderDayGroup } from "@/lib/order-groups";
 import { formatEthiopian } from "@/lib/ethiopian-calendar";
 
@@ -20,8 +19,9 @@ import { formatEthiopian } from "@/lib/ethiopian-calendar";
  * common thing a seller checks, shouldn't cost an extra tap), every other
  * day collapses to a single compact row that pushes to /queue/[date]. */
 type Row =
+  | { kind: "summary" }
   | { kind: "order"; order: PendingOrder; index: number }
-  | { kind: "day-row"; group: OrderDayGroup }
+  | { kind: "day-row"; group: OrderDayGroup; first: boolean; last: boolean }
   | { kind: "earlier-label" };
 
 export default function QueueScreen() {
@@ -51,20 +51,24 @@ export default function QueueScreen() {
   const todayGroup = !dateFilter && groups[0]?.title === "Today" ? groups[0] : null;
   const otherGroups = todayGroup ? groups.slice(1) : groups;
 
+  // The day shown inline: today, or the one picked in the date filter.
+  const inlineOrders = useMemo(
+    () => (dateFilter ? filteredOrders : (todayGroup?.data ?? [])),
+    [dateFilter, filteredOrders, todayGroup],
+  );
+  const inlineTitle = dateFilter ? (groups[0]?.title ?? "Orders") : "Today";
+
   const rows: Row[] = useMemo(() => {
     const result: Row[] = [];
-    todayGroup?.data.forEach((order, index) => result.push({ kind: "order", order, index }));
-    if (dateFilter) {
-      // Filtered to a single day — show those orders inline, no day-row drill-in.
-      otherGroups.forEach((group) =>
-        group.data.forEach((order, index) => result.push({ kind: "order", order, index })),
-      );
-      return result;
-    }
+    if (inlineOrders.length > 0) result.push({ kind: "summary" });
+    inlineOrders.forEach((order, index) => result.push({ kind: "order", order, index }));
+    if (dateFilter) return result;
     if (otherGroups.length > 0) result.push({ kind: "earlier-label" });
-    otherGroups.forEach((group) => result.push({ kind: "day-row", group }));
+    otherGroups.forEach((group, i) =>
+      result.push({ kind: "day-row", group, first: i === 0, last: i === otherGroups.length - 1 }),
+    );
     return result;
-  }, [todayGroup, otherGroups, dateFilter]);
+  }, [inlineOrders, otherGroups, dateFilter]);
 
   async function handleDiscard(clientId: string) {
     await discardOrder(clientId);
@@ -79,31 +83,21 @@ export default function QueueScreen() {
     setSyncIssueState(await getSyncIssue());
   }
 
+  const now = new Date();
+
   return (
     <View style={styles.container}>
-      <View style={[styles.header, { paddingTop: insets.top + spacing.sm }]}>
-        <View>
-          <Text style={styles.headerTitle}>Order Queue</Text>
-          <Text style={styles.ethiopianCaption}>{formatEthiopian(new Date())}</Text>
-        </View>
-        {lastSyncedAt && (
-          <Text style={styles.syncCaption}>
-            Synced{" "}
-            {lastSyncedAt.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}
-          </Text>
-        )}
-      </View>
-
-      <View style={styles.filterRow}>
-        <OrderDateFilter value={dateFilter} onChange={setDateFilter} />
-      </View>
+      <ScreenHeader
+        title="Order Queue"
+        subtitle={bothCalendars(now, formatEthiopian(now))}
+        topInset={insets.top}
+        right={<OrderDateFilter value={dateFilter} onChange={setDateFilter} />}
+      />
 
       {loaded && !lastSyncedAt && (
         <View style={styles.issueBanner}>
           <Ionicons name="cloud-offline-outline" size={16} color={colors.danger} />
-          <Text style={styles.issueText}>
-            Can't reach the server — showing what's saved on this device only.
-          </Text>
+          <Text style={styles.issueText}>Can't reach the server — showing what's saved on this device only.</Text>
         </View>
       )}
 
@@ -115,7 +109,7 @@ export default function QueueScreen() {
             <Text style={styles.issueButtonOutlineText}>Retry</Text>
           </Pressable>
           <Pressable style={styles.issueButton} onPress={signOut}>
-            <Text style={styles.issueButtonText}>Log Out</Text>
+            <Text style={styles.issueButtonText}>Log out</Text>
           </Pressable>
         </View>
       )}
@@ -127,28 +121,22 @@ export default function QueueScreen() {
             ? row.order.clientId
             : row.kind === "day-row"
               ? row.group.dateKey
-              : "earlier-label"
+              : row.kind
         }
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
             onRefresh={refresh}
-            tintColor={colors.primary}
+            tintColor={colors.primaryText}
             colors={[colors.primary]}
           />
         }
-        contentContainerStyle={{
-          paddingHorizontal: spacing.lg,
-          paddingBottom: spacing.xl,
-          flexGrow: 1,
-        }}
+        contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 16, flexGrow: 1 }}
         ListEmptyComponent={
           loaded ? (
             <View style={styles.emptyWrap}>
               <Ionicons name="receipt-outline" size={40} color={colors.textFaint} />
-              <Text style={styles.emptyTitle}>
-                {dateFilter ? "No orders on this date" : "No orders yet"}
-              </Text>
+              <Text style={styles.emptyTitle}>{dateFilter ? "No orders on this date" : "No orders yet"}</Text>
               <Text style={styles.emptySubtitle}>
                 {dateFilter
                   ? "Try a different date, or clear the filter."
@@ -158,128 +146,180 @@ export default function QueueScreen() {
           ) : null
         }
         renderItem={({ item }) => {
+          if (item.kind === "summary") {
+            return (
+              <DaySummary
+                title={inlineTitle}
+                orders={inlineOrders}
+                syncedAt={lastSyncedAt}
+              />
+            );
+          }
           if (item.kind === "order") {
             return (
-              <OrderCard
-                order={item.order}
-                index={item.index}
-                onPress={setSelectedOrder}
-                onDiscard={handleDiscard}
-              />
+              <OrderCard order={item.order} index={item.index} onPress={setSelectedOrder} onDiscard={handleDiscard} />
             );
           }
           if (item.kind === "earlier-label") {
             return <Text style={styles.earlierLabel}>Earlier</Text>;
           }
+          const dayTotal = item.group.data.reduce((s, o) => s + orderTotal(o), 0);
           return (
             <Pressable
-              style={({ pressed }) => [styles.dayRow, pressed && styles.dayRowPressed]}
+              style={({ pressed }) => [
+                styles.dayRow,
+                item.first && styles.dayRowFirst,
+                item.last && styles.dayRowLast,
+                pressed && styles.dayRowPressed,
+              ]}
               onPress={() => router.push(`/queue/${encodeURIComponent(item.group.dateKey)}`)}
             >
-              <View style={styles.dayRowIcon}>
-                <Ionicons name="calendar-outline" size={16} color={colors.textMuted} />
+              {!item.first && <DashedLine />}
+              <View style={styles.dayRowInner}>
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text style={styles.dayRowTitle} numberOfLines={1}>
+                    {item.group.title}
+                  </Text>
+                  <Text style={styles.dayRowSub} numberOfLines={1}>
+                    {formatEthiopian(new Date(item.group.dateKey))} · {item.group.data.length} order
+                    {item.group.data.length !== 1 ? "s" : ""}
+                  </Text>
+                </View>
+                <Text style={styles.dayRowTotal}>{money(dayTotal)}</Text>
+                <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
               </View>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.dayRowTitle}>{item.group.title}</Text>
-                <Text style={styles.dayRowSub}>
-                  {formatEthiopian(new Date(item.group.dateKey))} ·{" "}
-                  {item.group.data.length} order{item.group.data.length !== 1 ? "s" : ""}
-                </Text>
-              </View>
-              <Ionicons name="chevron-forward" size={18} color={colors.textFaint} />
             </Pressable>
           );
         }}
       />
 
-      <OrderDetailSheet
-        order={selectedOrder}
-        onClose={() => setSelectedOrder(null)}
-        onDiscard={handleDiscard}
-      />
+      <OrderDetailSheet order={selectedOrder} onClose={() => setSelectedOrder(null)} onDiscard={handleDiscard} />
+    </View>
+  );
+}
+
+/** "Today" card: the day's total and its approval split, from the same
+ * order list the cards below render (admin's final qty/price where set). */
+function DaySummary({
+  title,
+  orders,
+  syncedAt,
+}: {
+  title: string;
+  orders: PendingOrder[];
+  syncedAt: Date | null;
+}) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+  const total = orders.reduce((s, o) => s + orderTotal(o), 0);
+  // Not-yet-synced orders have no approval status yet; they're awaiting too.
+  const awaiting = orders.filter((o) => o.approvalStatus === "pending" || !o.approvalStatus).length;
+  const approved = orders.filter((o) => o.approvalStatus === "approved").length;
+  const rejected = orders.filter((o) => o.approvalStatus === "rejected").length;
+  const cols = [
+    { label: "Awaiting", value: awaiting, color: colors.ink },
+    { label: "Approved", value: approved, color: colors.chartApproved },
+    { label: "Rejected", value: rejected, color: colors.chartRejected },
+  ];
+
+  return (
+    <View style={styles.summary}>
+      <View style={styles.summaryHead}>
+        <IconChip icon="receipt-outline" />
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text style={styles.summaryTitle} numberOfLines={1}>
+            {title}
+          </Text>
+          <Text style={styles.summarySub} numberOfLines={1}>
+            {orders.length} order{orders.length !== 1 ? "s" : ""}
+            {syncedAt
+              ? ` · synced ${syncedAt.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}`
+              : ""}
+          </Text>
+        </View>
+        <Text style={styles.summaryTotal} numberOfLines={1}>
+          {money(total)}
+          <Text style={styles.summaryUnit}> ETB</Text>
+        </Text>
+      </View>
+      <View style={styles.statCols}>
+        {cols.map((c, i) => (
+          <View key={c.label} style={[styles.statCol, i === 1 && styles.statColMiddle]}>
+            <Text style={styles.statLabel}>{c.label}</Text>
+            <Text style={styles.statValue}>{c.value}</Text>
+            <View style={[styles.statBar, { backgroundColor: c.color }]} />
+          </View>
+        ))}
+      </View>
     </View>
   );
 }
 
 function makeStyles(colors: ThemeColors) {
   return StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.background },
-  header: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.lg,
-    paddingBottom: spacing.md,
-  },
-  headerTitle: { fontSize: 26, fontWeight: "800", color: colors.text },
-  ethiopianCaption: { fontSize: 12, color: colors.textFaint, marginTop: 1 },
-  syncCaption: { fontSize: 12, color: colors.textMuted },
-  filterRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingHorizontal: spacing.lg,
-    paddingBottom: spacing.md,
-  },
-  issueBanner: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    backgroundColor: colors.dangerSoft,
-    borderRadius: radius.md,
-    marginHorizontal: spacing.lg,
-    marginBottom: spacing.md,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-  },
-  issueText: { flex: 1, fontSize: 12, fontWeight: "600", color: colors.danger },
-  issueButton: {
-    backgroundColor: colors.danger,
-    borderRadius: radius.sm,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-  },
-  issueButtonText: { color: "#fff", fontWeight: "700", fontSize: 12 },
-  issueButtonOutline: {
-    borderWidth: 1,
-    borderColor: colors.danger,
-    borderRadius: radius.sm,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-  },
-  issueButtonOutlineText: { color: colors.danger, fontWeight: "700", fontSize: 12 },
-  emptyWrap: { alignItems: "center", marginTop: 72, paddingHorizontal: 32, gap: 4, flex: 1, justifyContent: "center" },
-  emptyTitle: { fontSize: 15, fontWeight: "700", color: colors.text, marginTop: 12 },
-  emptySubtitle: { fontSize: 13, color: colors.textMuted, textAlign: "center" },
-  earlierLabel: {
-    fontSize: 11,
-    fontWeight: "700",
-    color: colors.textMuted,
-    textTransform: "uppercase",
-    letterSpacing: 0.4,
-    marginTop: spacing.lg,
-    marginBottom: spacing.sm,
-  },
-  dayRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.md,
-    backgroundColor: colors.surfaceMuted,
-    borderRadius: radius.lg,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.md,
-    marginBottom: spacing.sm,
-  },
-  dayRowPressed: { opacity: 0.7 },
-  dayRowIcon: {
-    width: 32,
-    height: 32,
-    borderRadius: radius.md,
-    backgroundColor: colors.surface,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  dayRowTitle: { fontSize: 14, fontWeight: "700", color: colors.text },
-  dayRowSub: { fontSize: 12, color: colors.textMuted, marginTop: 1 },
+    container: { flex: 1, backgroundColor: colors.background },
+    issueBanner: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 8,
+      backgroundColor: colors.dangerSoft,
+      borderRadius: radius.lg,
+      marginHorizontal: 16,
+      marginBottom: 12,
+      paddingHorizontal: 14,
+      paddingVertical: 10,
+    },
+    issueText: { flex: 1, fontFamily: fonts.medium, fontSize: 12, color: colors.danger },
+    issueButton: {
+      backgroundColor: colors.danger,
+      borderRadius: radius.pill,
+      paddingHorizontal: 12,
+      height: 30,
+      justifyContent: "center",
+    },
+    issueButtonText: { fontFamily: fonts.semibold, fontSize: 12, color: colors.surface },
+    issueButtonOutline: {
+      borderWidth: 1,
+      borderColor: colors.danger,
+      borderRadius: radius.pill,
+      paddingHorizontal: 12,
+      height: 30,
+      justifyContent: "center",
+    },
+    issueButtonOutlineText: { fontFamily: fonts.semibold, fontSize: 12, color: colors.danger },
+
+    emptyWrap: { alignItems: "center", paddingHorizontal: 32, gap: 4, flex: 1, justifyContent: "center" },
+    emptyTitle: { fontFamily: fonts.semibold, fontSize: 15, color: colors.text, marginTop: 12 },
+    emptySubtitle: { fontFamily: fonts.regular, fontSize: 13, color: colors.textMuted, textAlign: "center" },
+
+    summary: { backgroundColor: colors.surface, borderRadius: radius.card, paddingTop: 16, marginBottom: 12, overflow: "hidden" },
+    summaryHead: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 16 },
+    summaryTitle: { fontFamily: fonts.medium, fontSize: 15, color: colors.text },
+    summarySub: { fontFamily: fonts.regular, fontSize: 12, color: colors.textMuted, marginTop: 2 },
+    summaryTotal: { flexShrink: 1, fontFamily: fonts.monoSemibold, fontSize: 18, color: colors.text },
+    summaryUnit: { fontFamily: fonts.mono, fontSize: 12, color: colors.textMuted },
+    statCols: { flexDirection: "row", marginTop: 16, borderTopWidth: 1, borderTopColor: colors.border },
+    statCol: { flex: 1, alignItems: "center", paddingTop: 12, paddingBottom: 10 },
+    statColMiddle: { borderLeftWidth: 1, borderRightWidth: 1, borderColor: colors.border },
+    statLabel: { fontFamily: fonts.regular, fontSize: 13, color: colors.text },
+    statValue: { fontFamily: fonts.monoSemibold, fontSize: 15, color: colors.text },
+    statBar: { marginTop: 6, width: 16, height: 2, borderRadius: radius.pill },
+
+    earlierLabel: {
+      fontFamily: fonts.semibold,
+      fontSize: 13,
+      color: colors.textMuted,
+      marginTop: 4,
+      marginBottom: 8,
+      marginLeft: 4,
+    },
+    dayRow: { backgroundColor: colors.surface, paddingHorizontal: 16 },
+    dayRowFirst: { borderTopLeftRadius: radius.card, borderTopRightRadius: radius.card },
+    dayRowLast: { borderBottomLeftRadius: radius.card, borderBottomRightRadius: radius.card },
+    dayRowPressed: { backgroundColor: colors.surfaceMuted },
+    dayRowInner: { flexDirection: "row", alignItems: "center", gap: 12, height: 64 },
+    dayRowTitle: { fontFamily: fonts.semibold, fontSize: 14, color: colors.text },
+    dayRowSub: { fontFamily: fonts.regular, fontSize: 12, color: colors.textMuted, marginTop: 2 },
+    dayRowTotal: { fontFamily: fonts.monoSemibold, fontSize: 14, color: colors.text },
   });
 }

@@ -3,8 +3,8 @@ import { View, Text, Pressable, Modal, StyleSheet } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTheme } from "@/context/theme-context";
-import { radius, spacing, getShadow } from "@/constants/theme";
-import type { ThemeColors } from "@/constants/theme";
+import { fonts, radius, type ThemeColors } from "@/constants/theme";
+import { PillTabs } from "@/components/moonrow";
 import {
   ETH_MONTHS,
   daysInEthiopianMonth,
@@ -29,6 +29,11 @@ const GREGORIAN_MONTHS = [
 
 type Calendar = "gregorian" | "ethiopian";
 
+const CALENDARS = [
+  { value: "gregorian", label: "Gregorian" },
+  { value: "ethiopian", label: "Ethiopian" },
+] as const;
+
 export type DateFilter = { date: Date; calendar: Calendar };
 
 function daysInGregorianMonth(year: number, month: number): number {
@@ -49,8 +54,8 @@ export function OrderDateFilter({
   value: DateFilter | null;
   onChange: (filter: DateFilter | null) => void;
 }) {
-  const { colors, shadow } = useTheme();
-  const styles = useMemo(() => makeStyles(colors, shadow), [colors, shadow]);
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const [open, setOpen] = useState(false);
 
   const [calendar, setCalendar] = useState<Calendar>(value?.calendar ?? "gregorian");
@@ -134,50 +139,37 @@ export function OrderDateFilter({
 
   return (
     <>
-      <Pressable
-        style={[styles.filterChip, value && styles.filterChipActive]}
-        onPress={openModal}
-      >
-        <Ionicons
-          name="calendar-outline"
-          size={14}
-          color={value ? "#fff" : colors.textMuted}
-        />
-        <Text style={[styles.filterChipText, value && styles.filterChipTextActive]}>
-          {value ? describeFilter(value) : "Filter by date"}
-        </Text>
-      </Pressable>
-      {value && (
-        <Pressable style={styles.clearButton} onPress={() => onChange(null)} hitSlop={8}>
-          <Ionicons name="close-circle" size={18} color={colors.textFaint} />
+      {value ? (
+        <View style={styles.activeChip}>
+          <Pressable style={styles.activeChipMain} onPress={openModal} accessibilityLabel="Change date filter">
+            <Ionicons name="calendar-outline" size={15} color={colors.onInk} />
+            <Text style={styles.activeChipText} numberOfLines={1}>
+              {describeFilter(value)}
+            </Text>
+          </Pressable>
+          <Pressable onPress={() => onChange(null)} hitSlop={8} accessibilityLabel="Clear date filter">
+            <Ionicons name="close-circle" size={18} color={colors.onInk} />
+          </Pressable>
+        </View>
+      ) : (
+        <Pressable
+          style={styles.iconButton}
+          onPress={openModal}
+          accessibilityRole="button"
+          accessibilityLabel="Filter by date"
+        >
+          <Ionicons name="calendar-outline" size={20} color={colors.text} />
         </Pressable>
       )}
 
-      <Modal visible={open} transparent animationType="slide">
+      <Modal visible={open} transparent animationType="slide" onRequestClose={() => setOpen(false)}>
         <View style={styles.overlay}>
-          <Pressable style={StyleSheet.absoluteFill} onPress={() => setOpen(false)} />
-          <View style={[styles.card, { paddingBottom: insets.bottom + spacing.lg }]}>
+          <Pressable style={StyleSheet.absoluteFill} onPress={() => setOpen(false)} accessibilityLabel="Close" />
+          <View style={[styles.card, { paddingBottom: insets.bottom + 20 }]}>
             <View style={styles.handle} />
             <Text style={styles.title}>Filter by date</Text>
 
-            <View style={styles.calendarToggle}>
-              {(["gregorian", "ethiopian"] as const).map((opt) => (
-                <Pressable
-                  key={opt}
-                  style={[styles.calendarOption, calendar === opt && styles.calendarOptionActive]}
-                  onPress={() => switchCalendar(opt)}
-                >
-                  <Text
-                    style={[
-                      styles.calendarOptionText,
-                      calendar === opt && styles.calendarOptionTextActive,
-                    ]}
-                  >
-                    {opt === "gregorian" ? "Gregorian" : "Ethiopian"}
-                  </Text>
-                </Pressable>
-              ))}
-            </View>
+            <PillTabs options={CALENDARS} value={calendar} onChange={switchCalendar} />
 
             <View style={styles.pickerRow}>
               <PickerColumn label="Day" value={String(day)} onDec={() => stepDay(-1)} onInc={() => stepDay(1)} />
@@ -191,8 +183,8 @@ export function OrderDateFilter({
             </View>
 
             <View style={styles.actions}>
-              <Pressable style={[styles.button, styles.buttonSecondary]} onPress={clear}>
-                <Text style={styles.buttonSecondaryText}>Clear</Text>
+              <Pressable style={[styles.button, styles.buttonOutline]} onPress={clear}>
+                <Text style={styles.buttonOutlineText}>Clear</Text>
               </Pressable>
               <Pressable style={[styles.button, styles.buttonPrimary]} onPress={apply}>
                 <Text style={styles.buttonPrimaryText}>Apply</Text>
@@ -228,104 +220,81 @@ function PickerColumn({
   onDec: () => void;
   onInc: () => void;
 }) {
-  const { colors, shadow } = useTheme();
-  const styles = useMemo(() => makeStyles(colors, shadow), [colors, shadow]);
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   return (
     <View style={styles.pickerColumn}>
       <Text style={styles.pickerLabel}>{label}</Text>
-      <Pressable style={styles.pickerStepper} onPress={onInc} hitSlop={8}>
-        <Ionicons name="chevron-up" size={16} color={colors.text} />
+      <Pressable style={styles.pickerStepper} onPress={onInc} hitSlop={6} accessibilityLabel={`Next ${label}`}>
+        <Ionicons name="chevron-up" size={18} color={colors.text} />
       </Pressable>
-      <Text style={styles.pickerValue} numberOfLines={1}>
+      <Text style={styles.pickerValue} numberOfLines={1} adjustsFontSizeToFit>
         {value}
       </Text>
-      <Pressable style={styles.pickerStepper} onPress={onDec} hitSlop={8}>
-        <Ionicons name="chevron-down" size={16} color={colors.text} />
+      <Pressable style={styles.pickerStepper} onPress={onDec} hitSlop={6} accessibilityLabel={`Previous ${label}`}>
+        <Ionicons name="chevron-down" size={18} color={colors.text} />
       </Pressable>
     </View>
   );
 }
 
-function makeStyles(colors: ThemeColors, shadow: ReturnType<typeof getShadow>) {
+function makeStyles(colors: ThemeColors) {
   return StyleSheet.create({
-    filterChip: {
+    iconButton: {
+      width: 44,
+      height: 44,
+      borderRadius: radius.pill,
+      backgroundColor: colors.surface,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    activeChip: {
       flexDirection: "row",
       alignItems: "center",
-      gap: 6,
-      backgroundColor: colors.surface,
-      borderWidth: 1,
-      borderColor: colors.border,
+      gap: 8,
+      height: 40,
+      paddingLeft: 14,
+      paddingRight: 10,
       borderRadius: radius.pill,
-      paddingHorizontal: 12,
-      paddingVertical: 7,
+      backgroundColor: colors.ink,
+      maxWidth: 190,
     },
-    filterChipActive: { backgroundColor: colors.primary, borderColor: colors.primary },
-    filterChipText: { fontSize: 12, fontWeight: "600", color: colors.textMuted },
-    filterChipTextActive: { color: "#fff" },
-    clearButton: { marginLeft: 6 },
-    overlay: {
-      flex: 1,
-      justifyContent: "flex-end",
-      backgroundColor: "rgba(15,23,42,0.45)",
-    },
+    activeChipMain: { flexDirection: "row", alignItems: "center", gap: 6, flexShrink: 1 },
+    activeChipText: { fontFamily: fonts.semibold, fontSize: 13, color: colors.onInk, flexShrink: 1 },
+    overlay: { flex: 1, justifyContent: "flex-end", backgroundColor: colors.scrim },
     card: {
       backgroundColor: colors.surface,
-      borderTopLeftRadius: radius.xl,
-      borderTopRightRadius: radius.xl,
-      padding: spacing.xl,
-      paddingTop: spacing.sm,
+      borderTopLeftRadius: radius.sheet,
+      borderTopRightRadius: radius.sheet,
+      paddingHorizontal: 20,
+      paddingTop: 10,
+      gap: 18,
     },
-    handle: {
-      width: 36,
-      height: 4,
-      borderRadius: 2,
-      backgroundColor: colors.border,
-      alignSelf: "center",
-      marginBottom: 16,
-    },
-    title: { fontSize: 18, fontWeight: "700", color: colors.text, marginBottom: 16 },
-    calendarToggle: { flexDirection: "row", gap: 8, marginBottom: 20 },
-    calendarOption: {
-      flex: 1,
-      alignItems: "center",
-      paddingVertical: 10,
-      borderRadius: radius.md,
-      borderWidth: 1,
-      borderColor: colors.border,
-      backgroundColor: colors.surface,
-    },
-    calendarOptionActive: { backgroundColor: colors.primary, borderColor: colors.primary },
-    calendarOptionText: { fontSize: 13, fontWeight: "600", color: colors.textMuted },
-    calendarOptionTextActive: { color: "#fff" },
-    pickerRow: { flexDirection: "row", gap: 12, marginBottom: 24 },
+    handle: { alignSelf: "center", width: 40, height: 5, borderRadius: radius.pill, backgroundColor: colors.border },
+    title: { fontFamily: fonts.semibold, fontSize: 19, color: colors.text },
+    pickerRow: { flexDirection: "row", gap: 12 },
     pickerColumn: { flex: 1, alignItems: "center", gap: 8 },
-    pickerLabel: {
-      fontSize: 11,
-      fontWeight: "700",
-      color: colors.textMuted,
-      textTransform: "uppercase",
-      letterSpacing: 0.4,
-    },
+    pickerLabel: { fontFamily: fonts.medium, fontSize: 12, color: colors.textMuted },
     pickerStepper: {
-      width: 36,
-      height: 28,
-      borderRadius: radius.sm,
+      width: 44,
+      height: 36,
+      borderRadius: radius.pill,
       backgroundColor: colors.surfaceMuted,
       alignItems: "center",
       justifyContent: "center",
     },
     pickerValue: {
-      fontSize: 15,
-      fontWeight: "700",
+      fontFamily: fonts.semibold,
+      fontSize: 16,
       color: colors.text,
-      minHeight: 20,
+      minHeight: 22,
       textAlign: "center",
     },
-    actions: { flexDirection: "row", gap: 12 },
-    button: { flex: 1, borderRadius: radius.md, paddingVertical: 14, alignItems: "center" },
-    buttonPrimary: { backgroundColor: colors.primary, ...shadow.card },
-    buttonPrimaryText: { color: "#fff", fontWeight: "700", fontSize: 15 },
-    buttonSecondary: { backgroundColor: colors.surfaceMuted },
-    buttonSecondaryText: { color: colors.text, fontWeight: "600", fontSize: 15 },
+    actions: { flexDirection: "row", gap: 10 },
+    button: { flex: 1, height: 52, borderRadius: radius.pill, alignItems: "center", justifyContent: "center" },
+    buttonPrimary: { backgroundColor: colors.primary },
+    buttonPrimaryText: { fontFamily: fonts.semibold, fontSize: 15, color: "#fff" },
+    buttonOutline: { borderWidth: 1, borderColor: colors.ink },
+    buttonOutlineText: { fontFamily: fonts.semibold, fontSize: 15, color: colors.ink },
   });
 }

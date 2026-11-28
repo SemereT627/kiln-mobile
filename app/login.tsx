@@ -14,8 +14,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "@/context/auth-context";
 import { useTheme } from "@/context/theme-context";
-import { radius, spacing } from "@/constants/theme";
-import type { ThemeColors } from "@/constants/theme";
+import { fonts, radius, type ThemeColors } from "@/constants/theme";
 
 export default function LoginScreen() {
   const insets = useSafeAreaInsets();
@@ -40,30 +39,24 @@ export default function LoginScreen() {
     if (error) setError(error);
   }
 
+  const disabled = submitting || !email || !password;
+
   return (
     <KeyboardAvoidingView
-      style={[
-        styles.container,
-        { paddingTop: insets.top, paddingBottom: insets.bottom },
-      ]}
+      style={[styles.container, { paddingTop: insets.top, paddingBottom: insets.bottom }]}
       behavior={Platform.OS === "ios" ? "padding" : undefined}
     >
       <View style={styles.brand}>
         <View style={styles.brandMark}>
-          <Ionicons name="storefront" size={26} color="#fff" />
+          <Ionicons name="storefront-outline" size={28} color="#fff" />
         </View>
-        <Text style={styles.title}>Kiln Mobile</Text>
+        <Text style={styles.title}>Kiln</Text>
         <Text style={styles.subtitle}>Sign in to record sales.</Text>
       </View>
 
       <View style={styles.form}>
         <View style={styles.inputWrap}>
-          <Ionicons
-            name="mail-outline"
-            size={18}
-            color={colors.textFaint}
-            style={styles.inputIcon}
-          />
+          <Ionicons name="mail-outline" size={18} color={colors.textMuted} />
           <TextInput
             style={styles.input}
             placeholder="Email"
@@ -73,16 +66,12 @@ export default function LoginScreen() {
             keyboardType="email-address"
             value={email}
             onChangeText={setEmail}
+            accessibilityLabel="Email"
           />
         </View>
 
-        <View style={styles.inputWrap}>
-          <Ionicons
-            name="lock-closed-outline"
-            size={18}
-            color={colors.textFaint}
-            style={styles.inputIcon}
-          />
+        <View style={[styles.inputWrap, { paddingRight: 8 }]}>
+          <Ionicons name="lock-closed-outline" size={18} color={colors.textMuted} />
           <TextInput
             style={styles.input}
             placeholder="Password"
@@ -90,13 +79,15 @@ export default function LoginScreen() {
             secureTextEntry={!showPassword}
             value={password}
             onChangeText={setPassword}
+            accessibilityLabel="Password"
           />
-          <Pressable onPress={() => setShowPassword((v) => !v)} hitSlop={8}>
-            <Ionicons
-              name={showPassword ? "eye-off-outline" : "eye-outline"}
-              size={18}
-              color={colors.textFaint}
-            />
+          <Pressable
+            style={styles.eyeButton}
+            onPress={() => setShowPassword((v) => !v)}
+            accessibilityRole="button"
+            accessibilityLabel={showPassword ? "Hide password" : "Show password"}
+          >
+            <Ionicons name={showPassword ? "eye-off-outline" : "eye-outline"} size={18} color={colors.textMuted} />
           </Pressable>
         </View>
 
@@ -107,76 +98,63 @@ export default function LoginScreen() {
           </View>
         )}
 
-        <Pressable
-          style={[
-            styles.button,
-            (submitting || !email || !password) && styles.buttonDisabled,
-          ]}
-          onPress={handleSubmit}
-          disabled={submitting || !email || !password}
-        >
-          {submitting ? (
-            <ActivityIndicator color="#fff" />
-          ) : (
-            <Text style={styles.buttonText}>Sign In</Text>
-          )}
+        <Pressable style={[styles.button, disabled && styles.buttonDisabled]} onPress={handleSubmit} disabled={disabled}>
+          {submitting ? <ActivityIndicator color="#fff" /> : <Text style={styles.buttonText}>Sign in</Text>}
         </Pressable>
       </View>
+
+      <Text style={styles.footNote}>Your admin sets up your account.</Text>
     </KeyboardAvoidingView>
   );
 }
 
 function makeStyles(colors: ThemeColors) {
   return StyleSheet.create({
-    container: {
-      flex: 1,
-      justifyContent: "center",
-      paddingHorizontal: spacing.xl,
-      backgroundColor: colors.background,
-    },
-    brand: { alignItems: "center", marginBottom: spacing.xxl },
+    container: { flex: 1, justifyContent: "center", paddingHorizontal: 16, backgroundColor: colors.background },
+    brand: { alignItems: "center", gap: 6, marginBottom: 28 },
     brandMark: {
-      width: 56,
-      height: 56,
-      borderRadius: radius.lg,
+      width: 60,
+      height: 60,
+      borderRadius: 18,
       backgroundColor: colors.primary,
       alignItems: "center",
       justifyContent: "center",
-      marginBottom: spacing.lg,
+      marginBottom: 12,
     },
-    title: { fontSize: 24, fontWeight: "800", color: colors.text },
-    subtitle: { fontSize: 14, color: colors.textMuted, marginTop: 4 },
-    form: { gap: spacing.md },
+    title: { fontFamily: fonts.bold, fontSize: 28, color: colors.text, letterSpacing: -0.5 },
+    subtitle: { fontFamily: fonts.regular, fontSize: 14, color: colors.textMuted },
+    form: { gap: 12, padding: 20, borderRadius: 24, backgroundColor: colors.surface },
     inputWrap: {
       flexDirection: "row",
       alignItems: "center",
       gap: 10,
-      borderWidth: 1,
-      borderColor: colors.border,
-      backgroundColor: colors.surface,
-      borderRadius: radius.md,
-      paddingHorizontal: 14,
-      height: 50,
+      height: 52,
+      paddingLeft: 18,
+      paddingRight: 18,
+      borderRadius: radius.pill,
+      backgroundColor: colors.surfaceMuted,
     },
-    inputIcon: {},
-    input: { flex: 1, fontSize: 16, color: colors.text, height: "100%" },
+    input: { flex: 1, fontFamily: fonts.regular, fontSize: 15, color: colors.text, height: "100%" },
+    eyeButton: { width: 40, height: 40, borderRadius: radius.pill, alignItems: "center", justifyContent: "center" },
     errorBanner: {
       flexDirection: "row",
       alignItems: "center",
       gap: 8,
       backgroundColor: colors.dangerSoft,
-      borderRadius: radius.md,
-      padding: 10,
+      borderRadius: radius.lg,
+      padding: 12,
     },
-    error: { color: colors.danger, fontSize: 13, flex: 1 },
+    error: { flex: 1, fontFamily: fonts.medium, fontSize: 13, color: colors.danger },
     button: {
+      height: 52,
+      marginTop: 4,
+      borderRadius: radius.pill,
       backgroundColor: colors.primary,
-      borderRadius: radius.md,
-      paddingVertical: 15,
       alignItems: "center",
-      marginTop: spacing.xs,
+      justifyContent: "center",
     },
     buttonDisabled: { opacity: 0.5 },
-    buttonText: { color: "#fff", fontWeight: "700", fontSize: 16 },
+    buttonText: { fontFamily: fonts.semibold, fontSize: 16, color: "#fff" },
+    footNote: { fontFamily: fonts.regular, fontSize: 13, color: colors.textMuted, textAlign: "center", marginTop: 18 },
   });
 }

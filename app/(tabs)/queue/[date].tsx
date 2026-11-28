@@ -5,11 +5,11 @@ import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { discardOrder, type PendingOrder } from "@/lib/db";
 import { useOrders } from "@/hooks/use-orders";
-import { OrderCard } from "@/components/order-card";
+import { OrderCard, orderTotal } from "@/components/order-card";
 import { OrderDetailSheet } from "@/components/order-detail-sheet";
+import { money } from "@/components/moonrow";
 import { useTheme } from "@/context/theme-context";
-import { radius, spacing } from "@/constants/theme";
-import type { ThemeColors } from "@/constants/theme";
+import { fonts, radius, type ThemeColors } from "@/constants/theme";
 import { groupOrdersByDate } from "@/lib/order-groups";
 import { formatEthiopian } from "@/lib/ethiopian-calendar";
 
@@ -31,6 +31,7 @@ export default function QueueDayScreen() {
   }, [orders, date]);
 
   const dayOrders = group?.data ?? [];
+  const dayTotal = dayOrders.reduce((s, o) => s + orderTotal(o), 0);
 
   async function handleDiscard(clientId: string) {
     await discardOrder(clientId);
@@ -39,31 +40,38 @@ export default function QueueDayScreen() {
 
   return (
     <View style={styles.container}>
-      <View style={[styles.header, { paddingTop: insets.top + spacing.sm }]}>
-        <Pressable onPress={() => router.back()} hitSlop={10} style={styles.backButton}>
-          <Ionicons name="chevron-back" size={24} color={colors.text} />
+      <View style={[styles.header, { paddingTop: insets.top + 12 }]}>
+        <Pressable
+          onPress={() => router.back()}
+          style={styles.backButton}
+          accessibilityRole="button"
+          accessibilityLabel="Back"
+        >
+          <Ionicons name="chevron-back" size={20} color={colors.text} />
         </Pressable>
-        <View style={{ flex: 1, alignItems: "center" }}>
+        <View style={{ flex: 1, minWidth: 0 }}>
           <Text style={styles.headerTitle} numberOfLines={1}>
             {group?.title ?? "Orders"}
           </Text>
           {date && (
-            <Text style={styles.ethiopianCaption} numberOfLines={1}>
+            <Text style={styles.headerSub} numberOfLines={1}>
               {formatEthiopian(new Date(date))}
+              {dayOrders.length > 0 ? ` · ${dayOrders.length} order${dayOrders.length !== 1 ? "s" : ""}` : ""}
             </Text>
           )}
         </View>
-        <View style={styles.backButton} />
+        {dayOrders.length > 0 && (
+          <Text style={styles.headerTotal} numberOfLines={1}>
+            {money(dayTotal)}
+            <Text style={styles.headerUnit}> ETB</Text>
+          </Text>
+        )}
       </View>
 
       <FlatList
         data={dayOrders}
         keyExtractor={(o) => o.clientId}
-        contentContainerStyle={{
-          paddingHorizontal: spacing.lg,
-          paddingBottom: spacing.xl,
-          flexGrow: 1,
-        }}
+        contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 16, flexGrow: 1 }}
         ListEmptyComponent={
           <View style={styles.emptyWrap}>
             <Ionicons name="receipt-outline" size={40} color={colors.textFaint} />
@@ -75,11 +83,7 @@ export default function QueueDayScreen() {
         )}
       />
 
-      <OrderDetailSheet
-        order={selectedOrder}
-        onClose={() => setSelectedOrder(null)}
-        onDiscard={handleDiscard}
-      />
+      <OrderDetailSheet order={selectedOrder} onClose={() => setSelectedOrder(null)} onDiscard={handleDiscard} />
     </View>
   );
 }
@@ -87,17 +91,20 @@ export default function QueueDayScreen() {
 function makeStyles(colors: ThemeColors) {
   return StyleSheet.create({
     container: { flex: 1, backgroundColor: colors.background },
-    header: {
-      flexDirection: "row",
+    header: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, paddingBottom: 12 },
+    backButton: {
+      width: 44,
+      height: 44,
+      borderRadius: radius.pill,
+      backgroundColor: colors.surface,
       alignItems: "center",
-      gap: spacing.sm,
-      paddingHorizontal: spacing.md,
-      paddingBottom: spacing.md,
+      justifyContent: "center",
     },
-    backButton: { width: 32, height: 32, alignItems: "center", justifyContent: "center" },
-    headerTitle: { textAlign: "center", fontSize: 18, fontWeight: "800", color: colors.text },
-    ethiopianCaption: { fontSize: 11, color: colors.textFaint, marginTop: 1 },
-    emptyWrap: { alignItems: "center", marginTop: 72, paddingHorizontal: 32, gap: 4, flex: 1, justifyContent: "center" },
-    emptyTitle: { fontSize: 15, fontWeight: "700", color: colors.text, marginTop: 12 },
+    headerTitle: { fontFamily: fonts.bold, fontSize: 22, color: colors.text, letterSpacing: -0.4 },
+    headerSub: { fontFamily: fonts.regular, fontSize: 13, color: colors.textMuted, marginTop: 2 },
+    headerTotal: { flexShrink: 1, fontFamily: fonts.monoSemibold, fontSize: 16, color: colors.text },
+    headerUnit: { fontFamily: fonts.mono, fontSize: 12, color: colors.textMuted },
+    emptyWrap: { alignItems: "center", paddingHorizontal: 32, gap: 4, flex: 1, justifyContent: "center" },
+    emptyTitle: { fontFamily: fonts.semibold, fontSize: 15, color: colors.text, marginTop: 12 },
   });
 }
