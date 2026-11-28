@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import * as Updates from "expo-updates";
 import { useTheme } from "@/context/theme-context";
-import { getShadow, radius, spacing } from "@/constants/theme";
+import { fonts, getShadow, radius, spacing } from "@/constants/theme";
 
 /**
  * In-app OTA updates (EAS Update). expo-updates already checks on cold
@@ -57,10 +57,10 @@ export function UpdateBanner() {
         style={[
           styles.banner,
           getShadow(scheme).floating,
-          { backgroundColor: colors.surface, borderColor: colors.border },
+          { backgroundColor: colors.surface },
         ]}
       >
-        <Ionicons name="cloud-download-outline" size={20} color={colors.primary} />
+        <Ionicons name="cloud-download-outline" size={20} color={colors.primaryText} />
         <View style={styles.copy}>
           <Text style={[styles.title, { color: colors.text }]}>Update ready</Text>
           <Text style={[styles.body, { color: colors.textMuted }]}>
@@ -104,18 +104,18 @@ const styles = StyleSheet.create({
     gap: spacing.md,
     paddingVertical: spacing.md,
     paddingHorizontal: spacing.lg,
-    borderRadius: radius.lg,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: radius.card,
   },
   copy: { flex: 1 },
-  title: { fontSize: 15, fontWeight: "600" },
-  body: { fontSize: 13, marginTop: 2 },
+  title: { fontFamily: fonts.semibold, fontSize: 15 },
+  body: { fontFamily: fonts.regular, fontSize: 13, marginTop: 2 },
   later: { paddingHorizontal: spacing.xs, paddingVertical: spacing.sm },
-  laterText: { fontSize: 14, fontWeight: "500" },
+  laterText: { fontFamily: fonts.medium, fontSize: 14 },
   restart: {
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
+    paddingHorizontal: 16,
+    height: 36,
+    justifyContent: "center",
     borderRadius: radius.pill,
   },
-  restartText: { color: "#ffffff", fontSize: 14, fontWeight: "600" },
+  restartText: { fontFamily: fonts.semibold, color: "#ffffff", fontSize: 14 },
 });

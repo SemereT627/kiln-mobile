@@ -2,17 +2,21 @@ import { useRef, useEffect, useMemo } from "react";
 import { View, Text, Pressable, Animated, StyleSheet } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useTheme } from "@/context/theme-context";
-import { radius, type ThemeColors, getShadow } from "@/constants/theme";
+import { fonts, radius, type ThemeColors } from "@/constants/theme";
 import type { PendingOrder } from "@/lib/db";
+import { DashedLine, StatusPill, money } from "@/components/moonrow";
 
 export function getSyncStatusMap(
   colors: ThemeColors,
-): Record<PendingOrder["status"], { label: string; icon: keyof typeof Ionicons.glyphMap; color: string }> {
+): Record<
+  PendingOrder["status"],
+  { label: string; icon: keyof typeof Ionicons.glyphMap; color: string; bg: string | null }
+> {
   return {
-    pending: { label: "Queued", icon: "time-outline", color: colors.warning },
-    syncing: { label: "Syncing…", icon: "sync-outline", color: colors.primary },
-    synced: { label: "Synced", icon: "checkmark-circle", color: colors.success },
-    rejected: { label: "Sync Failed", icon: "alert-circle", color: colors.danger },
+    pending: { label: "Queued", icon: "time-outline", color: colors.warning, bg: colors.warningSoft },
+    syncing: { label: "Syncing…", icon: "sync-outline", color: colors.onPrimarySoft, bg: colors.primarySoft },
+    synced: { label: "Synced", icon: "checkmark-circle-outline", color: colors.success, bg: null },
+    rejected: { label: "Sync failed", icon: "alert-circle-outline", color: colors.danger, bg: colors.dangerSoft },
   };
 }
 
@@ -31,7 +35,7 @@ export const PAYMENT: Record<
   { label: string; icon: keyof typeof Ionicons.glyphMap }
 > = {
   cash: { label: "Cash", icon: "cash-outline" },
-  bank_transfer: { label: "Bank Transfer", icon: "business-outline" },
+  bank_transfer: { label: "Bank", icon: "business-outline" },
   credit: { label: "Credit", icon: "time-outline" },
 };
 
@@ -53,12 +57,25 @@ export function formatQty(value: number) {
   return (Math.round(value * 100) / 100).toString();
 }
 
-function accentColor(order: PendingOrder, colors: ThemeColors): string {
-  if (order.status === "rejected") return colors.danger;
-  if (order.status !== "synced") return colors.warning;
-  if (order.approvalStatus === "rejected") return colors.danger;
-  if (order.approvalStatus === "pending") return colors.warning;
-  return colors.success;
+/** Order total with the admin's final quantity/price where they changed it. */
+export function orderTotal(order: PendingOrder) {
+  return order.items.reduce(
+    (sum, i) => sum + (i.finalQuantity ?? i.quantity) * (i.finalPriceAtSale ?? i.priceAtSale ?? 0),
+    0,
+  );
+}
+
+/** Sync state: a soft pill while it needs attention, plain green text once synced. */
+export function SyncBadge({ status }: { status: PendingOrder["status"] }) {
+  const { colors } = useTheme();
+  const s = getSyncStatusMap(colors)[status];
+  if (s.bg) return <StatusPill label={s.label} icon={s.icon} color={s.color} bg={s.bg} />;
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
+      <Ionicons name={s.icon} size={14} color={s.color} />
+      <Text style={{ fontFamily: fonts.semibold, fontSize: 12, color: s.color }}>{s.label}</Text>
+    </View>
+  );
 }
 
 export function OrderCard({
@@ -72,9 +89,8 @@ export function OrderCard({
   onPress: (order: PendingOrder) => void;
   onDiscard: (clientId: string) => void;
 }) {
-  const { colors, shadow } = useTheme();
-  const styles = useMemo(() => makeStyles(colors, shadow), [colors, shadow]);
-  const SYNC_STATUS = useMemo(() => getSyncStatusMap(colors), [colors]);
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const APPROVAL = useMemo(() => getApprovalMap(colors), [colors]);
 
   const enter = useRef(new Animated.Value(0)).current;
@@ -90,11 +106,7 @@ export function OrderCard({
   }, [enter, index]);
 
   const quantity = order.items.reduce((sum, i) => sum + (i.finalQuantity ?? i.quantity), 0);
-  const total = order.items.reduce(
-    (sum, i) => sum + (i.finalQuantity ?? i.quantity) * (i.finalPriceAtSale ?? i.priceAtSale ?? 0),
-    0,
-  );
-  const sync = SYNC_STATUS[order.status];
+  const total = orderTotal(order);
   const payment = PAYMENT[order.paymentMethod];
 
   return (
@@ -109,54 +121,36 @@ export function OrderCard({
     >
       <Pressable
         onPress={() => onPress(order)}
-        onPressIn={() =>
-          Animated.spring(pressScale, { toValue: 0.98, useNativeDriver: true, speed: 40 }).start()
-        }
-        onPressOut={() =>
-          Animated.spring(pressScale, { toValue: 1, useNativeDriver: true, speed: 30 }).start()
-        }
-        style={[styles.card, { borderLeftColor: accentColor(order, colors) }]}
+        onPressIn={() => Animated.spring(pressScale, { toValue: 0.98, useNativeDriver: true, speed: 40 }).start()}
+        onPressOut={() => Animated.spring(pressScale, { toValue: 1, useNativeDriver: true, speed: 30 }).start()}
+        style={styles.card}
       >
         <View style={styles.headerRow}>
           <Text style={styles.ref}>#{orderRef(order.clientId)}</Text>
-          <View style={styles.syncBadge}>
-            <Ionicons name={sync.icon} size={12} color={sync.color} />
-            <Text style={[styles.syncText, { color: sync.color }]}>{sync.label}</Text>
+          <Text style={styles.time}>
+            {new Date(order.createdAt).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}
+          </Text>
+          <View style={{ marginLeft: "auto" }}>
+            <SyncBadge status={order.status} />
           </View>
         </View>
 
         <View style={styles.totalsRow}>
-          <Text style={styles.total} allowFontScaling={false}>
-            {total.toFixed(2)}
+          <Text style={styles.total} allowFontScaling={false} numberOfLines={1}>
+            {money(total)}
             <Text style={styles.totalCurrency}> ETB</Text>
           </Text>
-          <Text style={styles.totalsSub}>
-            {order.items.length} item{order.items.length !== 1 ? "s" : ""} · {formatQty(quantity)} m²
-            total
-          </Text>
-          {order.approvalStatus !== "approved" && (
-            <Text style={styles.estimateNote}>
-              Estimated — final total set when approved
-            </Text>
-          )}
-        </View>
-
-        <View style={styles.metaRow}>
           <View style={styles.paymentChip}>
-            <Ionicons name={payment.icon} size={12} color={colors.textMuted} />
-            <Text style={styles.paymentChipText}>
-              {payment.label}
-              {order.bankAccount ? ` · ${order.bankAccount}` : ""}
-            </Text>
+            <Ionicons name={payment.icon} size={14} color={colors.text} />
+            <Text style={styles.paymentChipText}>{payment.label}</Text>
           </View>
-          <Text style={styles.time}>
-            {new Date(order.createdAt).toLocaleTimeString(undefined, {
-              hour: "numeric",
-              minute: "2-digit",
-            })}
-          </Text>
         </View>
+        <Text style={styles.totalsSub}>
+          {order.items.length} item{order.items.length !== 1 ? "s" : ""} · {formatQty(quantity)} m²
+          {order.approvalStatus !== "approved" ? " · estimated until approved" : ""}
+        </Text>
 
+        <DashedLine />
         <View style={styles.itemsPreview}>
           {order.items.slice(0, 2).map((line) => {
             const adjusted =
@@ -170,12 +164,10 @@ export function OrderCard({
                 {adjusted ? (
                   <Text style={styles.itemQty}>
                     <Text style={styles.itemQtyOriginal}>{formatQty(line.quantity)}</Text>{" "}
-                    <Text style={styles.itemQtyFinal}>
-                      {formatQty(line.finalQuantity ?? line.quantity)}
-                    </Text>
+                    <Text style={styles.itemQtyFinal}>{formatQty(line.finalQuantity ?? line.quantity)} m²</Text>
                   </Text>
                 ) : (
-                  <Text style={styles.itemQty}>{formatQty(line.quantity)}</Text>
+                  <Text style={styles.itemQty}>{formatQty(line.quantity)} m²</Text>
                 )}
               </View>
             );
@@ -186,14 +178,14 @@ export function OrderCard({
         </View>
 
         {order.status === "synced" && order.approvalStatus && (
-          <View style={[styles.approvalPill, { backgroundColor: APPROVAL[order.approvalStatus].bg }]}>
-            <Text style={[styles.approvalText, { color: APPROVAL[order.approvalStatus].color }]}>
-              {APPROVAL[order.approvalStatus].label}
-              {order.approvalStatus === "rejected" && order.rejectionReason
-                ? `: ${order.rejectionReason}`
-                : ""}
-            </Text>
-          </View>
+          <StatusPill
+            label={
+              APPROVAL[order.approvalStatus].label +
+              (order.approvalStatus === "rejected" && order.rejectionReason ? `: ${order.rejectionReason}` : "")
+            }
+            color={APPROVAL[order.approvalStatus].color}
+            bg={APPROVAL[order.approvalStatus].bg}
+          />
         )}
 
         {order.status === "rejected" && (
@@ -202,7 +194,7 @@ export function OrderCard({
               {REASON_LABEL[order.failReason ?? ""] ?? "This order could not be synced."}
             </Text>
             <Pressable style={styles.discardButton} onPress={() => onDiscard(order.clientId)}>
-              <Ionicons name="trash-outline" size={13} color={colors.danger} />
+              <Ionicons name="trash-outline" size={14} color={colors.danger} />
               <Text style={styles.discardButtonText}>Discard</Text>
             </Pressable>
           </>
@@ -212,84 +204,54 @@ export function OrderCard({
   );
 }
 
-function makeStyles(colors: ThemeColors, shadow: ReturnType<typeof getShadow>) {
+function makeStyles(colors: ThemeColors) {
   return StyleSheet.create({
     card: {
       backgroundColor: colors.surface,
-      borderRadius: radius.lg,
-      borderLeftWidth: 3,
-      padding: 14,
-      marginBottom: 10,
-      ...shadow.card,
+      borderRadius: radius.card,
+      padding: 16,
+      marginBottom: 12,
+      gap: 10,
     },
-    headerRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-    ref: {
-      fontSize: 12,
-      fontWeight: "700",
-      color: colors.textFaint,
-      letterSpacing: 0.4,
-    },
-    syncBadge: { flexDirection: "row", alignItems: "center", gap: 4 },
-    syncText: { fontSize: 11, fontWeight: "700" },
+    headerRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+    ref: { fontFamily: fonts.monoSemibold, fontSize: 13, color: colors.text },
+    time: { fontFamily: fonts.regular, fontSize: 13, color: colors.textMuted },
 
-    totalsRow: { marginTop: 6 },
-    total: { fontSize: 22, fontWeight: "800", color: colors.text },
-    totalCurrency: { fontSize: 13, fontWeight: "700", color: colors.textMuted },
-    totalsSub: { fontSize: 12, color: colors.textMuted, marginTop: 1 },
-    estimateNote: { fontSize: 11, color: colors.textFaint, marginTop: 3, fontStyle: "italic" },
-
-    metaRow: {
-      flexDirection: "row",
-      alignItems: "center",
-      justifyContent: "space-between",
-      marginTop: 10,
-    },
+    totalsRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
+    total: { flexShrink: 1, fontFamily: fonts.monoSemibold, fontSize: 22, color: colors.text },
+    totalCurrency: { fontFamily: fonts.mono, fontSize: 13, color: colors.textMuted },
+    totalsSub: { fontFamily: fonts.regular, fontSize: 12, color: colors.textMuted, marginTop: -4 },
     paymentChip: {
       flexDirection: "row",
       alignItems: "center",
-      gap: 5,
-      backgroundColor: colors.surfaceMuted,
+      gap: 6,
+      height: 28,
+      paddingHorizontal: 12,
       borderRadius: radius.pill,
-      paddingHorizontal: 8,
-      paddingVertical: 3,
+      borderWidth: 1,
+      borderColor: colors.border,
     },
-    paymentChipText: { fontSize: 11, fontWeight: "600", color: colors.textMuted },
-    time: { fontSize: 11, color: colors.textFaint },
+    paymentChipText: { fontFamily: fonts.medium, fontSize: 12, color: colors.text },
 
-    itemsPreview: {
-      marginTop: 10,
-      borderTopWidth: 1,
-      borderTopColor: colors.border,
-      paddingTop: 8,
-      gap: 4,
-    },
-    itemRow: { flexDirection: "row", justifyContent: "space-between", gap: 8 },
-    itemName: { flex: 1, fontSize: 12, color: colors.textMuted },
-    itemQty: { fontSize: 12, fontWeight: "600", color: colors.text },
-    itemQtyOriginal: { textDecorationLine: "line-through", color: colors.textFaint, fontWeight: "400" },
-    itemQtyFinal: { color: colors.warning },
-    moreItems: { fontSize: 11, color: colors.primary, fontWeight: "600" },
+    itemsPreview: { gap: 6 },
+    itemRow: { flexDirection: "row", justifyContent: "space-between", gap: 12 },
+    itemName: { flex: 1, fontFamily: fonts.regular, fontSize: 13, color: colors.text },
+    itemQty: { fontFamily: fonts.mono, fontSize: 13, color: colors.textMuted },
+    itemQtyOriginal: { textDecorationLine: "line-through", color: colors.textFaint },
+    itemQtyFinal: { color: colors.text },
+    moreItems: { fontFamily: fonts.regular, fontSize: 12, color: colors.textMuted },
 
-    approvalPill: {
-      alignSelf: "flex-start",
-      borderRadius: radius.pill,
-      paddingHorizontal: 10,
-      paddingVertical: 5,
-      marginTop: 10,
-    },
-    approvalText: { fontSize: 12, fontWeight: "700" },
-    reason: { fontSize: 12, color: colors.danger, marginTop: 8 },
+    reason: { fontFamily: fonts.regular, fontSize: 12, color: colors.danger },
     discardButton: {
       flexDirection: "row",
       alignItems: "center",
-      gap: 4,
-      marginTop: 10,
+      gap: 6,
       alignSelf: "flex-start",
+      height: 32,
+      paddingHorizontal: 14,
+      borderRadius: radius.pill,
       backgroundColor: colors.dangerSoft,
-      borderRadius: radius.sm,
-      paddingHorizontal: 12,
-      paddingVertical: 6,
     },
-    discardButtonText: { color: colors.danger, fontWeight: "700", fontSize: 12 },
+    discardButtonText: { fontFamily: fonts.semibold, fontSize: 12, color: colors.danger },
   });
 }

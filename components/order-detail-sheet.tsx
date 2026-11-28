@@ -1,27 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import {
-  Modal,
-  View,
-  Text,
-  Pressable,
-  Animated,
-  StyleSheet,
-  ScrollView,
-  Dimensions,
-} from "react-native";
+import { Modal, View, Text, Pressable, Animated, StyleSheet, ScrollView, Dimensions } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTheme } from "@/context/theme-context";
-import { radius, spacing, type ThemeColors, getShadow } from "@/constants/theme";
+import { fonts, radius, getShadow, type ThemeColors } from "@/constants/theme";
 import type { PendingOrder } from "@/lib/db";
-import {
-  formatQty,
-  orderRef,
-  getSyncStatusMap,
-  getApprovalMap,
-  PAYMENT,
-  REASON_LABEL,
-} from "./order-card";
+import { formatQty, orderRef, orderTotal, getApprovalMap, PAYMENT, REASON_LABEL, SyncBadge } from "./order-card";
+import { DashedLine, StatusPill, money } from "./moonrow";
 import { ReturnRequestSheet } from "./return-request-sheet";
 
 const SCREEN_HEIGHT = Dimensions.get("window").height;
@@ -36,9 +21,8 @@ export function OrderDetailSheet({
   onDiscard: (clientId: string) => void;
 }) {
   const insets = useSafeAreaInsets();
-  const { colors, shadow } = useTheme();
-  const styles = useMemo(() => makeStyles(colors, shadow), [colors, shadow]);
-  const SYNC_STATUS = useMemo(() => getSyncStatusMap(colors), [colors]);
+  const { colors, scheme } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const APPROVAL = useMemo(() => getApprovalMap(colors), [colors]);
   const [mounted, setMounted] = useState(false);
   const [returnSheetOpen, setReturnSheetOpen] = useState(false);
@@ -71,23 +55,20 @@ export function OrderDetailSheet({
   if (!shown) return null;
 
   const quantity = shown.items.reduce((sum, i) => sum + (i.finalQuantity ?? i.quantity), 0);
-  const total = shown.items.reduce(
-    (sum, i) => sum + (i.finalQuantity ?? i.quantity) * (i.finalPriceAtSale ?? i.priceAtSale ?? 0),
-    0,
-  );
-  const sync = SYNC_STATUS[shown.status];
+  const total = orderTotal(shown);
   const payment = PAYMENT[shown.paymentMethod];
 
   return (
     <Modal transparent visible animationType="none" onRequestClose={onClose} statusBarTranslucent>
       <Animated.View style={[styles.backdrop, { opacity: backdrop }]}>
-        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
+        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close" />
       </Animated.View>
 
       <Animated.View
         style={[
           styles.sheet,
-          { paddingBottom: insets.bottom + spacing.lg, transform: [{ translateY }] },
+          getShadow(scheme).floating,
+          { paddingBottom: insets.bottom + 16, transform: [{ translateY }] },
         ]}
       >
         <View style={styles.grabber} />
@@ -95,75 +76,56 @@ export function OrderDetailSheet({
         <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
           <View style={styles.headerRow}>
             <Text style={styles.ref}>Order #{orderRef(shown.clientId)}</Text>
-            <View style={styles.syncBadge}>
-              <Ionicons name={sync.icon} size={13} color={sync.color} />
-              <Text style={[styles.syncText, { color: sync.color }]}>{sync.label}</Text>
-            </View>
+            <SyncBadge status={shown.status} />
           </View>
 
-          <Text style={styles.total} allowFontScaling={false}>
-            {total.toFixed(2)}
-            <Text style={styles.totalCurrency}> ETB</Text>
-          </Text>
-          <Text style={styles.totalsSub}>
-            {shown.items.length} item{shown.items.length !== 1 ? "s" : ""} · {formatQty(quantity)} m²
-            total
-          </Text>
-          {shown.approvalStatus !== "approved" && (
-            <Text style={styles.estimateNote}>
-              Estimated — final total set when approved
+          <View>
+            <Text style={styles.total} allowFontScaling={false}>
+              {money(total)}
+              <Text style={styles.totalCurrency}> ETB</Text>
             </Text>
-          )}
+            <Text style={styles.totalsSub}>
+              {shown.items.length} item{shown.items.length !== 1 ? "s" : ""} · {formatQty(quantity)} m² total
+            </Text>
+            {shown.approvalStatus !== "approved" && (
+              <Text style={styles.estimateNote}>Estimated — final total set when approved</Text>
+            )}
+          </View>
 
           {shown.status === "synced" && shown.approvalStatus && (
-            <View
-              style={[styles.approvalPill, { backgroundColor: APPROVAL[shown.approvalStatus].bg }]}
-            >
-              <Text style={[styles.approvalText, { color: APPROVAL[shown.approvalStatus].color }]}>
-                {APPROVAL[shown.approvalStatus].label}
-                {shown.approvalStatus === "rejected" && shown.rejectionReason
-                  ? `: ${shown.rejectionReason}`
-                  : ""}
-              </Text>
-            </View>
+            <StatusPill
+              label={
+                APPROVAL[shown.approvalStatus].label +
+                (shown.approvalStatus === "rejected" && shown.rejectionReason ? `: ${shown.rejectionReason}` : "")
+              }
+              color={APPROVAL[shown.approvalStatus].color}
+              bg={APPROVAL[shown.approvalStatus].bg}
+            />
           )}
 
           <View style={styles.infoCard}>
-            <View style={styles.infoRow}>
-              <Ionicons name={payment.icon} size={15} color={colors.textMuted} />
-              <Text style={styles.infoLabel}>Payment</Text>
-              <Text style={styles.infoValue}>
-                {payment.label}
-                {shown.bankAccount ? ` · ${shown.bankAccount}` : ""}
-              </Text>
-            </View>
-            <View style={styles.infoDivider} />
-            <View style={styles.infoRow}>
-              <Ionicons name="calendar-outline" size={15} color={colors.textMuted} />
-              <Text style={styles.infoLabel}>Submitted</Text>
-              <Text style={styles.infoValue}>
-                {new Date(shown.createdAt).toLocaleString(undefined, {
-                  month: "short",
-                  day: "numeric",
-                  hour: "numeric",
-                  minute: "2-digit",
-                })}
-              </Text>
-            </View>
+            <InfoRow icon={payment.icon} label="Payment" value={payment.label + (shown.bankAccount ? ` · ${shown.bankAccount}` : "")} />
+            <DashedLine />
+            <InfoRow
+              icon="calendar-outline"
+              label="Submitted"
+              value={new Date(shown.createdAt).toLocaleString(undefined, {
+                month: "short",
+                day: "numeric",
+                hour: "numeric",
+                minute: "2-digit",
+              })}
+            />
             {shown.notes && (
               <>
-                <View style={styles.infoDivider} />
-                <View style={styles.infoRow}>
-                  <Ionicons name="document-text-outline" size={15} color={colors.textMuted} />
-                  <Text style={styles.infoLabel}>Notes</Text>
-                  <Text style={styles.infoValue}>{shown.notes}</Text>
-                </View>
+                <DashedLine />
+                <InfoRow icon="document-text-outline" label="Notes" value={shown.notes} />
               </>
             )}
           </View>
 
           <Text style={styles.sectionLabel}>Items ({shown.items.length})</Text>
-          <View style={styles.itemsCard}>
+          <View style={styles.infoCard}>
             {shown.items.map((line, i) => {
               const adjusted =
                 (line.finalQuantity != null && line.finalQuantity !== line.quantity) ||
@@ -172,22 +134,22 @@ export function OrderDetailSheet({
               const finalPrice = line.finalPriceAtSale ?? line.priceAtSale ?? 0;
               return (
                 <View key={line.ceramicId}>
-                  {i > 0 && <View style={styles.infoDivider} />}
+                  {i > 0 && <DashedLine />}
                   <View style={styles.itemRow}>
-                    <View style={{ flex: 1 }}>
+                    <View style={{ flex: 1, minWidth: 0 }}>
                       <Text style={styles.itemName}>{line.ceramicName}</Text>
-                      <Text style={styles.itemPrice}>{finalPrice.toFixed(2)} ETB / m²</Text>
+                      <Text style={styles.itemPrice}>{money(finalPrice)} ETB / m²</Text>
                     </View>
                     <View style={{ alignItems: "flex-end" }}>
                       {adjusted ? (
                         <Text style={styles.itemQty}>
                           <Text style={styles.itemQtyOriginal}>{formatQty(line.quantity)}</Text>{" "}
-                          <Text style={styles.itemQtyFinal}>{formatQty(finalQty)}</Text>
+                          {formatQty(finalQty)} m²
                         </Text>
                       ) : (
                         <Text style={styles.itemQty}>{formatQty(line.quantity)} m²</Text>
                       )}
-                      <Text style={styles.itemLineTotal}>{(finalQty * finalPrice).toFixed(2)} ETB</Text>
+                      <Text style={styles.itemLineTotal}>{money(finalQty * finalPrice)} ETB</Text>
                     </View>
                   </View>
                 </View>
@@ -196,12 +158,9 @@ export function OrderDetailSheet({
           </View>
 
           {shown.status === "synced" && shown.approvalStatus === "approved" && shown.serverId && (
-            <Pressable
-              style={styles.returnButton}
-              onPress={() => setReturnSheetOpen(true)}
-            >
-              <Ionicons name="return-up-back-outline" size={15} color={colors.primary} />
-              <Text style={styles.returnButtonText}>Request Return</Text>
+            <Pressable style={styles.returnButton} onPress={() => setReturnSheetOpen(true)}>
+              <Ionicons name="return-up-back-outline" size={16} color={colors.ink} />
+              <Text style={styles.returnButtonText}>Request return</Text>
             </Pressable>
           )}
 
@@ -217,7 +176,7 @@ export function OrderDetailSheet({
                   onClose();
                 }}
               >
-                <Ionicons name="trash-outline" size={14} color={colors.danger} />
+                <Ionicons name="trash-outline" size={15} color={colors.danger} />
                 <Text style={styles.discardButtonText}>Discard order</Text>
               </Pressable>
             </>
@@ -235,115 +194,82 @@ export function OrderDetailSheet({
   );
 }
 
-function makeStyles(colors: ThemeColors, shadow: ReturnType<typeof getShadow>) {
+function InfoRow({ icon, label, value }: { icon: keyof typeof Ionicons.glyphMap; label: string; value: string }) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+  return (
+    <View style={styles.infoRow}>
+      <Ionicons name={icon} size={15} color={colors.textMuted} />
+      <Text style={styles.infoLabel}>{label}</Text>
+      <Text style={styles.infoValue}>{value}</Text>
+    </View>
+  );
+}
+
+function makeStyles(colors: ThemeColors) {
   return StyleSheet.create({
-  backdrop: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    backgroundColor: "rgba(15,23,42,0.5)",
-  },
-  sheet: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    bottom: 0,
-    maxHeight: SCREEN_HEIGHT * 0.85,
-    backgroundColor: colors.surface,
-    borderTopLeftRadius: radius.xl,
-    borderTopRightRadius: radius.xl,
-    ...shadow.floating,
-  },
-  grabber: {
-    alignSelf: "center",
-    width: 36,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: colors.border,
-    marginTop: spacing.sm,
-  },
-  content: { paddingHorizontal: spacing.lg, paddingTop: spacing.md },
-  headerRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  ref: { fontSize: 13, fontWeight: "700", color: colors.textFaint, letterSpacing: 0.3 },
-  syncBadge: { flexDirection: "row", alignItems: "center", gap: 4 },
-  syncText: { fontSize: 12, fontWeight: "700" },
-  total: { fontSize: 30, fontWeight: "800", color: colors.text, marginTop: spacing.sm },
-  totalCurrency: { fontSize: 15, fontWeight: "700", color: colors.textMuted },
-  totalsSub: { fontSize: 13, color: colors.textMuted, marginTop: 2 },
-  estimateNote: { fontSize: 12, color: colors.textFaint, marginTop: 3, fontStyle: "italic" },
-  approvalPill: {
-    alignSelf: "flex-start",
-    borderRadius: radius.pill,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    marginTop: spacing.sm,
-  },
-  approvalText: { fontSize: 12, fontWeight: "700" },
+    backdrop: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0, backgroundColor: colors.scrim },
+    sheet: {
+      position: "absolute",
+      left: 0,
+      right: 0,
+      bottom: 0,
+      maxHeight: SCREEN_HEIGHT * 0.85,
+      backgroundColor: colors.surface,
+      borderTopLeftRadius: radius.sheet,
+      borderTopRightRadius: radius.sheet,
+    },
+    grabber: {
+      alignSelf: "center",
+      width: 40,
+      height: 5,
+      borderRadius: radius.pill,
+      backgroundColor: colors.border,
+      marginTop: 10,
+    },
+    content: { paddingHorizontal: 20, paddingTop: 14, gap: 14 },
+    headerRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+    ref: { fontFamily: fonts.monoSemibold, fontSize: 14, color: colors.textMuted },
+    total: { fontFamily: fonts.monoSemibold, fontSize: 30, color: colors.text },
+    totalCurrency: { fontFamily: fonts.mono, fontSize: 15, color: colors.textMuted },
+    totalsSub: { fontFamily: fonts.regular, fontSize: 13, color: colors.textMuted, marginTop: 2 },
+    estimateNote: { fontFamily: fonts.regular, fontSize: 12, color: colors.textMuted, marginTop: 3 },
 
-  infoCard: {
-    backgroundColor: colors.surfaceMuted,
-    borderRadius: radius.lg,
-    marginTop: spacing.lg,
-    paddingHorizontal: spacing.md,
-  },
-  infoRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.sm,
-    paddingVertical: spacing.md,
-  },
-  infoLabel: { fontSize: 13, color: colors.textMuted, width: 82 },
-  infoValue: { flex: 1, fontSize: 13, fontWeight: "600", color: colors.text },
-  infoDivider: { height: 1, backgroundColor: colors.border },
+    infoCard: { backgroundColor: colors.surfaceMuted, borderRadius: radius.lg, paddingHorizontal: 14 },
+    infoRow: { flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 13 },
+    infoLabel: { fontFamily: fonts.regular, fontSize: 13, color: colors.textMuted, width: 82 },
+    infoValue: { flex: 1, fontFamily: fonts.semibold, fontSize: 13, color: colors.text },
 
-  sectionLabel: {
-    fontSize: 12,
-    fontWeight: "700",
-    color: colors.textMuted,
-    textTransform: "uppercase",
-    letterSpacing: 0.4,
-    marginTop: spacing.xl,
-    marginBottom: spacing.sm,
-  },
-  itemsCard: {
-    backgroundColor: colors.surfaceMuted,
-    borderRadius: radius.lg,
-    paddingHorizontal: spacing.md,
-  },
-  itemRow: { flexDirection: "row", justifyContent: "space-between", gap: spacing.md, paddingVertical: spacing.md },
-  itemName: { fontSize: 14, fontWeight: "700", color: colors.text },
-  itemPrice: { fontSize: 12, color: colors.textMuted, marginTop: 1 },
-  itemQty: { fontSize: 14, fontWeight: "700", color: colors.text },
-  itemQtyOriginal: { textDecorationLine: "line-through", color: colors.textFaint, fontWeight: "400" },
-  itemQtyFinal: { color: colors.warning },
-  itemLineTotal: { fontSize: 12, color: colors.textMuted, marginTop: 1 },
+    sectionLabel: { fontFamily: fonts.semibold, fontSize: 15, color: colors.text, marginTop: 6 },
+    itemRow: { flexDirection: "row", justifyContent: "space-between", gap: 12, paddingVertical: 13 },
+    itemName: { fontFamily: fonts.semibold, fontSize: 14, color: colors.text },
+    itemPrice: { fontFamily: fonts.mono, fontSize: 12, color: colors.textMuted, marginTop: 2 },
+    itemQty: { fontFamily: fonts.monoSemibold, fontSize: 14, color: colors.text },
+    itemQtyOriginal: { textDecorationLine: "line-through", color: colors.textFaint, fontFamily: fonts.mono },
+    itemLineTotal: { fontFamily: fonts.mono, fontSize: 12, color: colors.textMuted, marginTop: 2 },
 
-  returnButton: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 6,
-    marginTop: spacing.lg,
-    borderWidth: 1,
-    borderColor: colors.primary,
-    borderRadius: radius.md,
-    paddingVertical: spacing.md,
-  },
-  returnButtonText: { color: colors.primary, fontWeight: "700", fontSize: 14 },
+    returnButton: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 8,
+      height: 50,
+      borderRadius: radius.pill,
+      borderWidth: 1,
+      borderColor: colors.ink,
+    },
+    returnButtonText: { fontFamily: fonts.semibold, fontSize: 15, color: colors.ink },
 
-  reason: { fontSize: 13, color: colors.danger, marginTop: spacing.lg },
-  discardButton: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 6,
-    marginTop: spacing.md,
-    backgroundColor: colors.dangerSoft,
-    borderRadius: radius.md,
-    paddingVertical: spacing.md,
-  },
-  discardButtonText: { color: colors.danger, fontWeight: "700", fontSize: 14 },
+    reason: { fontFamily: fonts.regular, fontSize: 13, color: colors.danger },
+    discardButton: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 8,
+      height: 50,
+      borderRadius: radius.pill,
+      backgroundColor: colors.dangerSoft,
+    },
+    discardButtonText: { fontFamily: fonts.semibold, fontSize: 15, color: colors.danger },
   });
 }
