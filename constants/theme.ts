@@ -62,13 +62,13 @@ export const darkColors: ThemeColors = {
   chartRejected: "#6a6f79",
 };
 
-// Inter everywhere, same as kiln-web.
+// Figtree everywhere, same as kiln-web.
 // Each weight is its own family: never pair these with fontWeight.
 export const fonts = {
-  regular: "Inter_400Regular",
-  medium: "Inter_500Medium",
-  semibold: "Inter_600SemiBold",
-  bold: "Inter_700Bold",
+  regular: "Figtree_400Regular",
+  medium: "Figtree_500Medium",
+  semibold: "Figtree_600SemiBold",
+  bold: "Figtree_700Bold",
 };
 
 export const spacing = {
