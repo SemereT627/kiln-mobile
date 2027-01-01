@@ -1,41 +1,44 @@
 import { useEffect, useRef } from "react";
 import { AppState } from "react-native";
 import NetInfo from "@react-native-community/netinfo";
-import { runOrderSync } from "@/lib/sync";
+import { syncInBackground } from "@/lib/sync";
 import { useAuth } from "@/context/auth-context";
 
-async function syncAll() {
-  await runOrderSync();
-}
+/** How often to retry orders the server could not take yet. */
+const RETRY_MS = 60_000;
 
-/** Triggers the sync engine on reconnect and on app foreground. */
-export function useAutoSync(onSyncComplete?: () => void) {
-  const { session } = useAuth();
+/** Triggers the sync engine on reconnect, on app foreground, and every minute
+ * in between (a sync with nothing queued makes no request). */
+export function useAutoSync() {
+  const { user } = useAuth();
   const wasOffline = useRef(false);
 
   useEffect(() => {
-    if (!session) return;
+    if (!user) return;
 
     const unsubscribeNet = NetInfo.addEventListener((state) => {
       const isOnline = !!state.isConnected && state.isInternetReachable !== false;
       if (isOnline && wasOffline.current) {
-        syncAll().then(onSyncComplete);
+        syncInBackground({ back: true });
       }
       wasOffline.current = !isOnline;
     });
 
     const appStateSub = AppState.addEventListener("change", (nextState) => {
       if (nextState === "active") {
-        syncAll().then(onSyncComplete);
+        syncInBackground({ back: true });
       }
     });
 
     // Fire once on mount too (covers "already online when the screen opens").
-    syncAll().then(onSyncComplete);
+    syncInBackground({ back: false });
+
+    const retry = setInterval(() => syncInBackground({ back: false }), RETRY_MS);
 
     return () => {
+      clearInterval(retry);
       unsubscribeNet();
       appStateSub.remove();
     };
-  }, [session, onSyncComplete]);
+  }, [user]);
 }

@@ -41,8 +41,8 @@ export const PAYMENT: Record<
 
 export const REASON_LABEL: Record<string, string> = {
   insufficient_stock: "Not enough stock left — adjust quantity or discard.",
-  invalid_payload: "Invalid order data.",
-  unknown_error: "Sync failed — will retry automatically.",
+  invalid_ceramic: "A product here was removed or has no price. Edit the order to fix it.",
+  invalid_payload: "Something in this order is missing. Edit it and send again.",
 };
 
 /** Short, stable reference from the sync id — this domain has no
@@ -83,11 +83,13 @@ export function OrderCard({
   index,
   onPress,
   onDiscard,
+  onEdit,
 }: {
   order: PendingOrder;
   index: number;
   onPress: (order: PendingOrder) => void;
   onDiscard: (clientId: string) => void;
+  onEdit: (clientId: string) => void;
 }) {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
@@ -193,10 +195,16 @@ export function OrderCard({
             <Text style={styles.reason}>
               {REASON_LABEL[order.failReason ?? ""] ?? "This order could not be synced."}
             </Text>
-            <Pressable style={styles.discardButton} onPress={() => onDiscard(order.clientId)}>
-              <Ionicons name="trash-outline" size={14} color={colors.danger} />
-              <Text style={styles.discardButtonText}>Discard</Text>
-            </Pressable>
+            <View style={styles.failedActions}>
+              <Pressable style={styles.editButton} onPress={() => onEdit(order.clientId)}>
+                <Ionicons name="create-outline" size={14} color={colors.onInk} />
+                <Text style={styles.editButtonText}>Edit and resend</Text>
+              </Pressable>
+              <Pressable style={styles.discardButton} onPress={() => onDiscard(order.clientId)}>
+                <Ionicons name="trash-outline" size={14} color={colors.danger} />
+                <Text style={styles.discardButtonText}>Discard</Text>
+              </Pressable>
+            </View>
           </>
         )}
       </Pressable>
@@ -242,6 +250,17 @@ function makeStyles(colors: ThemeColors) {
     moreItems: { fontFamily: fonts.regular, fontSize: 12, color: colors.textMuted },
 
     reason: { fontFamily: fonts.regular, fontSize: 12, color: colors.danger },
+    failedActions: { flexDirection: "row", gap: 8 },
+    editButton: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 6,
+      height: 32,
+      paddingHorizontal: 14,
+      borderRadius: radius.pill,
+      backgroundColor: colors.ink,
+    },
+    editButtonText: { fontFamily: fonts.semibold, fontSize: 12, color: colors.onInk },
     discardButton: {
       flexDirection: "row",
       alignItems: "center",

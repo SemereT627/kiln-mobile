@@ -18,7 +18,7 @@ import {
 } from "react-native";
 import * as Crypto from "expo-crypto";
 import { Ionicons } from "@expo/vector-icons";
-import { useFocusEffect } from "expo-router";
+import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { API_BASE_URL, supabase } from "@/lib/supabase";
 import {
@@ -26,6 +26,7 @@ import {
   getCachedCatalog,
   getUnsyncedOrderQuantities,
   enqueueOrder,
+  getAllOrders,
   type CachedCeramic,
   type PaymentMethod,
 } from "@/lib/db";
@@ -33,7 +34,7 @@ import { runOrderSync } from "@/lib/sync";
 import { formatEthiopian } from "@/lib/ethiopian-calendar";
 import { useTheme } from "@/context/theme-context";
 import { fonts, radius, getShadow, type ThemeColors } from "@/constants/theme";
-import { formatQty } from "@/components/order-card";
+import { formatQty, orderRef } from "@/components/order-card";
 import {
   DashedLine,
   IconChip,
@@ -88,6 +89,10 @@ export default function SellScreen() {
   const [bankAccount, setBankAccount] = useState("");
   const [notes, setNotes] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  // The failed order being corrected; submitting replaces it.
+  const [editing, setEditing] = useState<string | null>(null);
+  const router = useRouter();
+  const { edit } = useLocalSearchParams<{ edit?: string }>();
 
   const loadPendingQuantities = useCallback(async () => {
     const orders = await getUnsyncedOrderQuantities();
@@ -95,6 +100,15 @@ export default function SellScreen() {
   }, []);
 
   const loadCatalog = useCallback(async (isInitial: boolean) => {
+    if (isInitial) {
+      // Show the saved catalog at once: offline, the request below can take
+      // half a minute to give up.
+      const saved = await getCachedCatalog();
+      if (saved.length > 0) {
+        setCatalog(saved);
+        setLoadState("ready");
+      }
+    }
     try {
       // The catalog API requires a signed-in user (no public reads).
       const {
@@ -146,6 +160,45 @@ export default function SellScreen() {
       loadPendingQuantities();
     }, [loadPendingQuantities]),
   );
+
+  function resetOrder() {
+    setCart([]);
+    setEditing(null);
+    setPaymentMethod("cash");
+    setBankAccount("");
+    setNotes("");
+  }
+
+  // "Edit and resend" in the queue opens this screen with the order's id.
+  useEffect(() => {
+    if (!edit || loadState === "loading") return;
+    router.setParams({ edit: undefined });
+    if (cart.length > 0 || editing) {
+      Alert.alert("Finish your current order first", "Submit or clear the order in your cart, then edit this one.");
+      return;
+    }
+    getAllOrders().then((orders) => {
+      const order = orders.find((o) => o.clientId === edit && o.status === "rejected");
+      if (!order) return;
+      setCart(
+        order.items.map((i) => {
+          const product = catalog.find((c) => c.id === i.ceramicId);
+          return {
+            ceramicId: i.ceramicId,
+            ceramicName: i.ceramicName,
+            quantity: i.quantity,
+            priceAtSale: product?.pricePerUnit ?? null,
+            measurementUnit: product?.measurementUnit ?? "m²",
+          };
+        }),
+      );
+      setEditing(order.clientId);
+      setPaymentMethod(order.paymentMethod);
+      setBankAccount(order.bankAccount ?? "");
+      setNotes(order.notes ?? "");
+      setReviewOpen(true);
+    });
+  }, [edit, loadState, cart.length, editing, catalog, router]);
 
   async function handleRefresh() {
     setRefreshing(true);
@@ -222,6 +275,7 @@ export default function SellScreen() {
           quantity: l.quantity,
           priceAtSale: l.priceAtSale,
         })),
+        replaces: editing,
       });
     } catch (err) {
       console.error("submitOrder: enqueueOrder failed", err);
@@ -233,11 +287,8 @@ export default function SellScreen() {
     } finally {
       setSubmitting(false);
     }
-    setCart([]);
+    resetOrder();
     setReviewOpen(false);
-    setPaymentMethod("cash");
-    setBankAccount("");
-    setNotes("");
     await loadPendingQuantities();
     // Best-effort immediate sync; if offline this just stays queued.
     runOrderSync().then(loadPendingQuantities);
@@ -313,6 +364,18 @@ export default function SellScreen() {
             <Text style={styles.issueText}>
               Couldn't refresh — showing the last saved catalog. Stock may be out of date.
             </Text>
+          </View>
+        )}
+
+        {editing && (
+          <View style={styles.issueBanner}>
+            <Ionicons name="create-outline" size={16} color={colors.danger} />
+            <Text style={styles.issueText}>
+              Fixing order #{orderRef(editing)}. Add or remove products, then submit it again.
+            </Text>
+            <Pressable onPress={resetOrder} hitSlop={12} accessibilityRole="button">
+              <Text style={[styles.issueText, { flex: 0 }]}>Cancel</Text>
+            </Pressable>
           </View>
         )}
 
@@ -567,10 +630,16 @@ export default function SellScreen() {
                       </Text>
                     </View>
                     <View style={styles.cartLineBottom}>
-                      <Text style={styles.cartLineQty} numberOfLines={1}>
-                        {formatQty(item.quantity)} {item.measurementUnit} ×{" "}
-                        {item.priceAtSale != null ? price(item.priceAtSale) : "—"}
-                      </Text>
+                      {editing && item.priceAtSale == null ? (
+                        <Text style={[styles.cartLineQty, { color: colors.danger }]} numberOfLines={1}>
+                          Not sold any more. Remove it.
+                        </Text>
+                      ) : (
+                        <Text style={styles.cartLineQty} numberOfLines={1}>
+                          {formatQty(item.quantity)} {item.measurementUnit} ×{" "}
+                          {item.priceAtSale != null ? price(item.priceAtSale) : "—"}
+                        </Text>
+                      )}
                       <Pressable
                         style={styles.smallButton}
                         onPress={() =>
@@ -820,6 +889,8 @@ function CatalogRow({
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const estimatedStock = item.currentStock - pendingQty;
   const isOut = estimatedStock <= 0;
+  // The server refuses orders for a product without a price.
+  const blocked = isOut || item.pricePerUnit == null;
   const level = stockLevel(estimatedStock, colors);
 
   return (
@@ -828,13 +899,13 @@ function CatalogRow({
         styles.row,
         first && styles.rowFirst,
         last && styles.rowLast,
-        pressed && !isOut && styles.rowPressed,
+        pressed && !blocked && styles.rowPressed,
       ]}
-      onPress={() => !isOut && onPress(item)}
-      disabled={isOut}
+      onPress={() => !blocked && onPress(item)}
+      disabled={blocked}
     >
       {!first && <DashedLine />}
-      <View style={[styles.rowInner, isOut && styles.rowDisabled]}>
+      <View style={[styles.rowInner, blocked && styles.rowDisabled]}>
         <Thumb uri={item.imageUrl} size={48} />
         <View style={{ flex: 1, minWidth: 0 }}>
           <Text style={styles.rowTitle} numberOfLines={1}>
@@ -845,7 +916,9 @@ function CatalogRow({
           </Text>
         </View>
         <View style={styles.rowRight}>
-          {item.pricePerUnit != null && (
+          {item.pricePerUnit == null ? (
+            <Text style={styles.rowSubtitle}>No price yet</Text>
+          ) : (
             <Text style={styles.rowPrice} numberOfLines={1}>
               {price(item.pricePerUnit)}
               <Text style={styles.unitText}> ETB</Text>

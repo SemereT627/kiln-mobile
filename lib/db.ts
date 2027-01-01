@@ -1,5 +1,5 @@
 import * as SQLite from "expo-sqlite";
-import { supabase } from "@/lib/supabase";
+import { getStoredUser } from "@/lib/supabase";
 
 export type SyncStatus = "pending" | "syncing" | "synced" | "rejected";
 
@@ -75,8 +75,7 @@ let legacyClaimed = false;
  * synced). Orders queued before user_id existed are given to the first user
  * seen after the upgrade — in practice the phone's only seller. */
 async function currentUserId(db: SQLite.SQLiteDatabase): Promise<string | null> {
-  const { data } = await supabase.auth.getSession();
-  const userId = data.session?.user.id ?? null;
+  const userId = (await getStoredUser())?.id ?? null;
   if (userId && !legacyClaimed) {
     await db.runAsync("UPDATE pending_orders SET user_id = ? WHERE user_id IS NULL", [userId]);
     legacyClaimed = true;
@@ -190,18 +189,31 @@ function rowToOrder(row: PendingOrderRow, items: OrderCartItem[]): PendingOrder 
 }
 
 /** Queues a multi-item order awaiting admin approval — this device's only
- * offline-first write path (orders are the sole way a sale reaches Sales). */
+ * offline-first write path (orders are the sole way a sale reaches Sales).
+ * `replaces` is the failed order this one corrects: it is removed in the same
+ * step, and the new one keeps its date. */
 export async function enqueueOrder(input: {
   clientId: string;
   paymentMethod: PaymentMethod;
   bankAccount: string | null;
   notes: string | null;
   items: OrderCartItem[];
+  replaces?: string | null;
 }) {
   const db = await getDb();
   const userId = await currentUserId(db);
   if (!userId) throw new Error("Not signed in");
   await db.withTransactionAsync(async () => {
+    const replaced = input.replaces
+      ? await db.getFirstAsync<{ created_at: string }>(
+          "SELECT created_at FROM pending_orders WHERE client_id = ? AND user_id = ? AND status = 'rejected'",
+          [input.replaces, userId],
+        )
+      : null;
+    if (input.replaces && replaced) {
+      await db.runAsync("DELETE FROM pending_order_items WHERE order_client_id = ?", [input.replaces]);
+      await db.runAsync("DELETE FROM pending_orders WHERE client_id = ?", [input.replaces]);
+    }
     await db.runAsync(
       `INSERT INTO pending_orders
         (client_id, user_id, payment_method, bank_account, notes, status, created_at)
@@ -212,7 +224,7 @@ export async function enqueueOrder(input: {
         input.paymentMethod,
         input.bankAccount,
         input.notes,
-        new Date().toISOString(),
+        replaced?.created_at ?? new Date().toISOString(),
       ],
     );
     for (const item of input.items) {
@@ -309,10 +321,12 @@ export async function markOrderRejectedSync(clientId: string, reason: string) {
   );
 }
 
+/** Also requeues orders an older server marked as failed for its own errors. */
 export async function resetOrdersSyncingToPending() {
   const db = await getDb();
   await db.runAsync(
-    "UPDATE pending_orders SET status = 'pending' WHERE status = 'syncing'",
+    `UPDATE pending_orders SET status = 'pending', fail_reason = NULL
+     WHERE status = 'syncing' OR (status = 'rejected' AND fail_reason = 'unknown_error')`,
   );
 }
 

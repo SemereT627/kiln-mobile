@@ -15,27 +15,24 @@ type SyncResult =
   | { clientId: string; status: "synced"; id: string }
   | { clientId: string; status: "rejected"; reason: string };
 
-/**
- * Fetches the current session, flagging (and persisting) the "not signed
- * in" case as a sync-blocking issue instead of failing silently — this is
- * the dead-refresh-token case that otherwise looks like queued orders never
- * syncing until logout/login.
- */
-async function getSessionForSync() {
-  const { data: { session }, error } = await supabase.auth.getSession();
-  if (!session) {
-    console.error("sync: no session", error);
-    await setSyncIssue(
-      error?.message
-        ? `Not signed in (${error.message}). Log out and log back in to resume syncing.`
-        : "Not signed in. Log out and log back in to resume syncing.",
-    );
-    return null;
-  }
-  return session;
+let orderSyncing = false;
+
+const listeners = new Set<() => void>();
+
+/** Calls back when background sync may have changed what an open screen shows. */
+export function onOrdersChanged(listener: () => void) {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
 }
 
-let orderSyncing = false;
+/** Sends queued orders in the background, then lets open screens refresh:
+ * always when `back` online or in the app, otherwise only if something was sent. */
+export async function syncInBackground({ back }: { back: boolean }) {
+  const { synced, rejected } = await runOrderSync();
+  if (back || synced + rejected > 0) listeners.forEach((listener) => listener());
+}
 
 /**
  * Pushes all locally-queued orders to POST /api/orders/sync. Safe to call
@@ -53,7 +50,11 @@ export async function runOrderSync(): Promise<{ synced: number; rejected: number
     const pending = await getPendingOrders();
     if (pending.length === 0) return { synced: 0, rejected: 0 };
 
-    const session = await getSessionForSync();
+    // No session here means the token can't be renewed right now (offline).
+    // The orders stay queued; a real sign-out shows the login screen instead.
+    const {
+      data: { session },
+    } = await supabase.auth.getSession();
     if (!session) return { synced: 0, rejected: 0 };
 
     await markOrdersSyncing(pending.map((o) => o.clientId));
@@ -77,8 +78,8 @@ export async function runOrderSync(): Promise<{ synced: number; rejected: number
 
     if (!res.ok) {
       console.error("runOrderSync: server responded", res.status, await res.text().catch(() => ""));
-      if (res.status === 401) {
-        await setSyncIssue("Session expired. Log out and log back in to resume syncing.");
+      if (res.status === 401 || res.status === 403) {
+        await setSyncIssue("The server didn't accept this account. Your orders are safe. Log out and back in, or ask the admin.");
       }
       await resetOrdersSyncingToPending();
       return { synced: 0, rejected: 0 };
@@ -102,7 +103,8 @@ export async function runOrderSync(): Promise<{ synced: number; rejected: number
     }
 
     // The server is expected to report a result for every order it received —
-    // if it dropped one (errored out mid-loop, response truncated), reset it
+    // if it dropped one (errored out mid-loop, response truncated)
+    // (or left it out because of a temporary problem on its side), reset it
     // to 'pending' now rather than leaving it stuck "Syncing…" until the next
     // sync attempt's resetOrdersSyncingToPending() happens to catch it.
     const unmatched = pending.filter((o) => !seen.has(o.clientId)).map((o) => o.clientId);
