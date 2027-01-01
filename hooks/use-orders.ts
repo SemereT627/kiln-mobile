@@ -17,6 +17,7 @@ function serverOrderToPendingOrder(order: ServerOrder): PendingOrder {
     failReason: null,
     approvalStatus: order.status,
     rejectionReason: order.rejectionReason,
+    goodsLeftAt: order.goodsLeftAt ?? null,
     createdAt: order.createdAt,
     items: order.items.map((i) => ({
       ceramicId: i.ceramicId,

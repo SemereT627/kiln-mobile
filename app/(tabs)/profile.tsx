@@ -75,8 +75,8 @@ export default function ProfileScreen() {
   }, [orders, period]);
 
   const statusCols = [
-    { key: "approved", label: "Approved", count: stats.approved, color: colors.chartApproved },
-    { key: "pending", label: "Pending", count: stats.pending, color: colors.ink },
+    { key: "approved", label: "Checked", count: stats.approved, color: colors.chartApproved },
+    { key: "pending", label: "Not checked", count: stats.pending, color: colors.ink },
     { key: "rejected", label: "Rejected", count: stats.rejected, color: colors.chartRejected },
   ];
 
@@ -192,7 +192,7 @@ export default function ProfileScreen() {
           </View>
 
           <View style={styles.valueStrip}>
-            <Text style={styles.valueLabel}>Approved sales</Text>
+            <Text style={styles.valueLabel}>Checked sales</Text>
             <Text style={styles.valueAmount} numberOfLines={1} adjustsFontSizeToFit>
               {money(stats.approvedValue)}
               <Text style={styles.valueUnit}> ETB</Text>

@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { beforeEach, test } from "node:test";
-import { enqueueOrder, getAllOrders, getSyncIssue } from "@/lib/db";
-import { onOrdersChanged, runOrderSync, syncInBackground } from "@/lib/sync";
+import { enqueueOrder, getAllOrders, getSyncIssue, setOrderGoodsLeft } from "@/lib/db";
+import { onOrdersChanged, refreshOrderApprovalStatuses, runOrderSync, syncInBackground } from "@/lib/sync";
 import * as phone from "@/lib/supabase";
 
 console.error = () => {};
@@ -150,4 +150,61 @@ test("an open screen is told when background sync sent an order or came back onl
   stop();
   await syncInBackground({ back: true });
   assert.equal(told, 2);
+});
+
+test("the agreed price and the day the goods left are sent with the order", async () => {
+  await saveOrder({ goodsLeftAt: "2026-12-30T09:00:00.000Z" });
+  let sent;
+  network = syncAnswers((orders) => {
+    sent = orders[0];
+    return json({ results: [] });
+  });
+  await runOrderSync();
+  assert.equal(sent.goodsLeftAt, "2026-12-30T09:00:00.000Z");
+  assert.deepEqual(sent.items, [{ ceramicId: "tile", quantity: 2, agreedPrice: 850 }]);
+});
+
+test("an order queued before this version is sent without an agreed price", async () => {
+  await saveOrder();
+  globalThis.phoneDb.exec("UPDATE pending_order_items SET agreed_price = NULL");
+  let sent;
+  network = syncAnswers((orders) => {
+    sent = orders[0];
+    return json({ results: [] });
+  });
+  await runOrderSync();
+  assert.equal(sent.goodsLeftAt, null);
+  assert.equal(sent.items[0].agreedPrice, null);
+});
+
+test("goods that leave while the order is still queued are recorded on the phone", async () => {
+  const id = await saveOrder();
+  assert.equal(await setOrderGoodsLeft(id, "2026-12-31T09:00:00.000Z"), true);
+  assert.equal((await find(id)).goodsLeftAt, "2026-12-31T09:00:00.000Z");
+  // Once sent, only the server can change it.
+  globalThis.phoneDb.exec("UPDATE pending_orders SET status = 'synced'");
+  assert.equal(await setOrderGoodsLeft(id, "2026-12-31T10:00:00.000Z"), false);
+});
+
+test("a refresh brings back what the shop recorded and corrected before checking", async () => {
+  const id = await saveOrder();
+  globalThis.phoneDb.exec("UPDATE pending_orders SET status = 'synced'");
+  network = async () =>
+    json({
+      data: [
+        {
+          id: "server-1",
+          clientId: id,
+          status: "pending",
+          rejectionReason: null,
+          goodsLeftAt: "2026-12-31T09:00:00+00:00",
+          items: [{ ceramicId: "tile", productName: "Tile", quantity: 3, priceAtSale: 800 }],
+        },
+      ],
+    });
+  await refreshOrderApprovalStatuses();
+  const order = await find(id);
+  assert.equal(order.goodsLeftAt, "2026-12-31T09:00:00+00:00");
+  assert.equal(order.items[0].finalQuantity, 3);
+  assert.equal(order.items[0].finalPriceAtSale, 800);
 });

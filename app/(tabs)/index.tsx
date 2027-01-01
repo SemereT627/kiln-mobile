@@ -35,6 +35,8 @@ import { formatEthiopian } from "@/lib/ethiopian-calendar";
 import { useTheme } from "@/context/theme-context";
 import { fonts, radius, getShadow, type ThemeColors } from "@/constants/theme";
 import { formatQty, orderRef } from "@/components/order-card";
+import { LeftDay } from "@/components/left-day";
+import { tileArea, toSquareMetres, wholeTiles, type QuantityUnit } from "@/lib/tiles";
 import {
   Divider,
   IconChip,
@@ -61,6 +63,14 @@ const PAYMENT_OPTIONS: { value: PaymentMethod; label: string }[] = [
   { value: "credit", label: "Credit" },
 ];
 
+const GOODS_OPTIONS = [
+  { value: "waiting", label: "Still in the shop" },
+  { value: "left", label: "Already left" },
+] as const;
+
+/** Stock that is not held for an order waiting to leave. */
+const freeStock = (c: CachedCeramic) => c.availableStock ?? c.currentStock;
+
 const price = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: 2 });
 
 function stockLevel(stock: number, colors: ThemeColors) {
@@ -80,6 +90,8 @@ export default function SellScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [selected, setSelected] = useState<CachedCeramic | null>(null);
   const [quantity, setQuantity] = useState("");
+  const [unit, setUnit] = useState<QuantityUnit>("m2");
+  const [agreedPrice, setAgreedPrice] = useState("");
   const [lastSyncedAt, setLastSyncedAt] = useState<number | null>(null);
   const [refreshFailed, setRefreshFailed] = useState(false);
 
@@ -88,6 +100,8 @@ export default function SellScreen() {
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("cash");
   const [bankAccount, setBankAccount] = useState("");
   const [notes, setNotes] = useState("");
+  // Undefined until the seller says; null while the goods are in the shop.
+  const [leftAt, setLeftAt] = useState<string | null | undefined>(undefined);
   const [submitting, setSubmitting] = useState(false);
   // The failed order being corrected; submitting replaces it.
   const [editing, setEditing] = useState<string | null>(null);
@@ -129,6 +143,8 @@ export default function SellScreen() {
         measurementUnit: i.measurementUnit || "m²",
         pricePerUnit: i.pricePerUnit ?? null,
         currentStock: i.currentStock,
+        availableStock: i.availableStock,
+        piecesPerBox: i.piecesPerBox ?? null,
         imageUrl: i.imageUrl ?? null,
       }));
       await cacheCatalog(items);
@@ -167,6 +183,7 @@ export default function SellScreen() {
     setPaymentMethod("cash");
     setBankAccount("");
     setNotes("");
+    setLeftAt(undefined);
   }
 
   // "Edit and resend" in the queue opens this screen with the order's id.
@@ -187,7 +204,8 @@ export default function SellScreen() {
             ceramicId: i.ceramicId,
             ceramicName: i.ceramicName,
             quantity: i.quantity,
-            priceAtSale: product?.pricePerUnit ?? null,
+            // No product: it is not sold any more, so the line has to go.
+            priceAtSale: product?.pricePerUnit != null ? (i.agreedPrice ?? product.pricePerUnit) : null,
             measurementUnit: product?.measurementUnit ?? "m²",
           };
         }),
@@ -196,6 +214,7 @@ export default function SellScreen() {
       setPaymentMethod(order.paymentMethod);
       setBankAccount(order.bankAccount ?? "");
       setNotes(order.notes ?? "");
+      setLeftAt(order.goodsLeftAt);
       setReviewOpen(true);
     });
   }, [edit, loadState, cart.length, editing, catalog, router]);
@@ -210,6 +229,9 @@ export default function SellScreen() {
   function openSaleModal(item: CachedCeramic) {
     setSelected(item);
     setQuantity("");
+    setUnit("m2");
+    const inCart = cart.find((l) => l.ceramicId === item.id)?.priceAtSale;
+    setAgreedPrice(String(inCart ?? item.pricePerUnit ?? ""));
   }
 
   function stepQuantity(delta: number) {
@@ -219,14 +241,14 @@ export default function SellScreen() {
 
   function addToCart() {
     if (!selected) return;
-    const qty = parseFloat(quantity);
-    if (!qty || qty <= 0) return;
+    const qty = enteredQty;
+    if (!canAdd) return;
 
     setCart((prev) => {
       const existing = prev.find((l) => l.ceramicId === selected.id);
       if (existing) {
         return prev.map((l) =>
-          l.ceramicId === selected.id ? { ...l, quantity: l.quantity + qty } : l,
+          l.ceramicId === selected.id ? { ...l, quantity: l.quantity + qty, priceAtSale: enteredPrice } : l,
         );
       }
       return [
@@ -235,7 +257,7 @@ export default function SellScreen() {
           ceramicId: selected.id,
           ceramicName: selected.name,
           quantity: qty,
-          priceAtSale: selected.pricePerUnit,
+          priceAtSale: enteredPrice,
           measurementUnit: selected.measurementUnit,
         },
       ];
@@ -259,6 +281,7 @@ export default function SellScreen() {
 
   async function submitOrder() {
     if (cart.length === 0) return;
+    if (leftAt === undefined) return;
     if (paymentMethod === "bank_transfer" && !bankAccount.trim()) return;
 
     setSubmitting(true);
@@ -269,6 +292,7 @@ export default function SellScreen() {
         paymentMethod,
         bankAccount: paymentMethod === "bank_transfer" ? bankAccount.trim() : null,
         notes: notes.trim() || null,
+        goodsLeftAt: leftAt,
         items: cart.map((l) => ({
           ceramicId: l.ceramicId,
           ceramicName: l.ceramicName,
@@ -302,9 +326,20 @@ export default function SellScreen() {
     ? (cart.find((l) => l.ceramicId === selected.id)?.quantity ?? 0)
     : 0;
   const estimatedAvailable = selected
-    ? selected.currentStock - selectedPendingQty - selectedCartQty
+    ? freeStock(selected) - selectedPendingQty - selectedCartQty
     : 0;
-  const enteredQty = parseFloat(quantity) || 0;
+  // Tiles can be typed as pieces or boxes; orders are always in m².
+  const area = selected?.measurementUnit === "m²" ? tileArea(selected.size) : null;
+  const perBox = selected?.piecesPerBox ?? null;
+  const enteredQty = toSquareMetres(parseFloat(quantity) || 0, unit, area, perBox);
+  const whole = unit === "m2" ? wholeTiles(enteredQty, area) : null;
+  const enteredPrice = parseFloat(agreedPrice) || 0;
+  const canAdd = enteredQty > 0 && enteredPrice > 0;
+  const unitOptions = [
+    { value: "m2" as const, label: "m²" },
+    { value: "pieces" as const, label: "Pieces" },
+    ...(perBox ? [{ value: "boxes" as const, label: "Boxes" }] : []),
+  ];
   const exceedsEstimatedStock = !!selected && enteredQty > 0 && enteredQty > estimatedAvailable;
 
   const filtered = useMemo(
@@ -318,7 +353,7 @@ export default function SellScreen() {
   );
 
   const submitDisabled =
-    submitting || cart.length === 0 || (paymentMethod === "bank_transfer" && !bankAccount.trim());
+    submitting || cart.length === 0 || leftAt === undefined || (paymentMethod === "bank_transfer" && !bankAccount.trim());
   const selectedLevel = stockLevel(estimatedAvailable, colors);
   const now = new Date();
 
@@ -498,23 +533,37 @@ export default function SellScreen() {
             <View>
               <Divider />
               <View style={styles.priceRow}>
-                <Text style={styles.mutedLabel}>Price</Text>
-                <Text style={styles.priceValue}>
-                  {selected?.pricePerUnit != null ? (
-                    <>
-                      {price(selected.pricePerUnit)} ETB
-                      <Text style={styles.unitText}> / {selected.measurementUnit}</Text>
-                    </>
-                  ) : (
-                    "No price set"
-                  )}
-                </Text>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.fieldLabel}>Agreed price</Text>
+                  <Text style={styles.hint}>
+                    Catalog {price(selected?.pricePerUnit ?? 0)} ETB / {selected?.measurementUnit}
+                  </Text>
+                </View>
+                <TextInput
+                  style={[styles.field, styles.priceInput]}
+                  keyboardType="decimal-pad"
+                  value={agreedPrice}
+                  onChangeText={setAgreedPrice}
+                  selectTextOnFocus
+                  accessibilityLabel="Agreed price"
+                />
+                <Text style={styles.unitText}>ETB</Text>
               </View>
               <Divider />
             </View>
 
             <View style={{ gap: 10 }}>
-              <Text style={styles.fieldLabel}>Quantity ({selected?.measurementUnit ?? ""})</Text>
+              <Text style={styles.fieldLabel}>Quantity{area ? "" : ` (${selected?.measurementUnit ?? ""})`}</Text>
+              {area && (
+                <PillTabs
+                  options={unitOptions}
+                  value={unit}
+                  onChange={(next) => {
+                    setUnit(next);
+                    setQuantity("");
+                  }}
+                />
+              )}
               <View style={styles.stepper}>
                 <Pressable
                   style={styles.stepButton}
@@ -543,6 +592,18 @@ export default function SellScreen() {
                   <Ionicons name="add" size={20} color={colors.onInk} />
                 </Pressable>
               </View>
+              {unit !== "m2" && enteredQty > 0 && <Text style={styles.hint}>= {formatQty(enteredQty)} m²</Text>}
+              {whole && (
+                <Pressable
+                  style={styles.suggest}
+                  onPress={() => setQuantity(String(whole.m2))}
+                  accessibilityRole="button"
+                >
+                  <Text style={styles.suggestText}>
+                    Use {whole.pieces} whole tiles = {formatQty(whole.m2)} m²
+                  </Text>
+                </Pressable>
+              )}
               {selectedPendingQty > 0 && (
                 <Text style={styles.hint}>
                   {formatQty(selectedPendingQty)} {selected?.measurementUnit} already in queued orders
@@ -552,8 +613,8 @@ export default function SellScreen() {
                 <View style={styles.warnBox}>
                   <Ionicons name="warning-outline" size={14} color={colors.warning} />
                   <Text style={styles.warnText}>
-                    Only ~{formatQty(Math.max(0, estimatedAvailable))} {selected?.measurementUnit} estimated
-                    left — the server will reject this if stock ran out.
+                    The records show only {formatQty(Math.max(0, estimatedAvailable))} {selected?.measurementUnit}{" "}
+                    free. You can still send it if the tiles are really there.
                   </Text>
                 </View>
               )}
@@ -563,7 +624,7 @@ export default function SellScreen() {
               <View style={styles.totalRow}>
                 <Text style={styles.mutedLabel}>Line total</Text>
                 <Text style={styles.totalValue}>
-                  {money(enteredQty * selected.pricePerUnit)}
+                  {money(enteredQty * enteredPrice)}
                   <Text style={styles.unitText}> ETB</Text>
                 </Text>
               </View>
@@ -574,9 +635,9 @@ export default function SellScreen() {
                 <Text style={styles.buttonOutlineText}>Cancel</Text>
               </Pressable>
               <Pressable
-                style={[styles.button, styles.buttonPrimary, { flex: 1.6 }, !quantity && styles.disabled]}
+                style={[styles.button, styles.buttonPrimary, { flex: 1.6 }, !canAdd && styles.disabled]}
                 onPress={addToCart}
-                disabled={!quantity}
+                disabled={!canAdd}
               >
                 <Ionicons name="add" size={18} color={colors.onPrimary} />
                 <Text style={styles.buttonPrimaryText}>Add to cart</Text>
@@ -668,6 +729,19 @@ export default function SellScreen() {
 
             <View style={[styles.listCard, styles.cardPad]}>
               <View style={styles.cardHead}>
+                <IconChip icon="cube-outline" />
+                <Text style={styles.cardHeadTitle}>Where are the goods?</Text>
+              </View>
+              <PillTabs
+                options={GOODS_OPTIONS}
+                value={leftAt === undefined ? undefined : leftAt ? "left" : "waiting"}
+                onChange={(v) => setLeftAt(v === "left" ? new Date().toISOString() : null)}
+              />
+              {leftAt && <LeftDay value={leftAt} onChange={setLeftAt} />}
+            </View>
+
+            <View style={[styles.listCard, styles.cardPad]}>
+              <View style={styles.cardHead}>
                 <IconChip icon="cash-outline" />
                 <Text style={styles.cardHeadTitle}>Payment</Text>
               </View>
@@ -728,7 +802,7 @@ export default function SellScreen() {
               <Text style={styles.buttonPrimaryText}>{submitting ? "Submitting…" : "Submit order"}</Text>
               {!submitting && <Ionicons name="arrow-forward" size={18} color={colors.onPrimary} />}
             </Pressable>
-            <Text style={styles.footNote}>Saved on this phone first. Admin approves it on the web.</Text>
+            <Text style={styles.footNote}>{leftAt === undefined ? "Choose where the goods are to submit." : "Saved on this phone first. The shop checks it on the web."}</Text>
           </View>
         </KeyboardAvoidingView>
       </Modal>
@@ -884,10 +958,11 @@ function CatalogRow({
 }) {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
-  const estimatedStock = item.currentStock - pendingQty;
+  const estimatedStock = freeStock(item) - pendingQty;
   const isOut = estimatedStock <= 0;
-  // The server refuses orders for a product without a price.
-  const blocked = isOut || item.pricePerUnit == null;
+  // The server refuses orders for a product without a price. Out of stock is
+  // only what the records say, so it does not block.
+  const blocked = item.pricePerUnit == null;
   const level = stockLevel(estimatedStock, colors);
 
   return (
@@ -1079,10 +1154,21 @@ function makeStyles(colors: ThemeColors) {
       flexDirection: "row",
       justifyContent: "space-between",
       alignItems: "center",
+      gap: 10,
       paddingVertical: 14,
     },
     mutedLabel: { fontFamily: fonts.regular, fontSize: 14, color: colors.textMuted },
-    priceValue: { fontFamily: fonts.semibold, fontSize: 15, color: colors.text },
+    priceInput: { width: 112, textAlign: "right", fontFamily: fonts.semibold, fontSize: 16 },
+    suggest: {
+      alignSelf: "flex-start",
+      minHeight: 40,
+      justifyContent: "center",
+      paddingHorizontal: 16,
+      borderRadius: radius.pill,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    suggestText: { fontFamily: fonts.medium, fontSize: 13, color: colors.text },
     fieldLabel: { fontFamily: fonts.medium, fontSize: 14, color: colors.text },
     stepper: {
       flexDirection: "row",

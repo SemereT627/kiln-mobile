@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Modal, View, Text, Pressable, Animated, StyleSheet, ScrollView, Dimensions } from "react-native";
+import { Alert, Modal, View, Text, Pressable, Animated, StyleSheet, ScrollView, Dimensions } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTheme } from "@/context/theme-context";
 import { fonts, radius, getShadow, type ThemeColors } from "@/constants/theme";
-import type { PendingOrder } from "@/lib/db";
-import { formatQty, orderRef, orderTotal, getApprovalMap, PAYMENT, REASON_LABEL, SyncBadge } from "./order-card";
+import { setOrderGoodsLeft, type PendingOrder } from "@/lib/db";
+import { sendGoodsLeft } from "@/lib/return-requests";
+import { LeftDay } from "./left-day";
+import { formatQty, goodsLabel, orderRef, orderTotal, getApprovalMap, PAYMENT, REASON_LABEL, SyncBadge } from "./order-card";
 import { Divider, StatusPill, money } from "./moonrow";
 import { ReturnRequestSheet } from "./return-request-sheet";
 
@@ -16,11 +18,14 @@ export function OrderDetailSheet({
   onClose,
   onDiscard,
   onEdit,
+  onChanged,
 }: {
   order: PendingOrder | null;
   onClose: () => void;
   onDiscard: (clientId: string) => void;
   onEdit: (clientId: string) => void;
+  /** The order changed here; reload the list. */
+  onChanged: () => void;
 }) {
   const insets = useSafeAreaInsets();
   const { colors, scheme } = useTheme();
@@ -28,12 +33,15 @@ export function OrderDetailSheet({
   const APPROVAL = useMemo(() => getApprovalMap(colors), [colors]);
   const [mounted, setMounted] = useState(false);
   const [returnSheetOpen, setReturnSheetOpen] = useState(false);
+  const [leftAt, setLeftAt] = useState(() => new Date().toISOString());
+  const [saving, setSaving] = useState(false);
   const translateY = useRef(new Animated.Value(SCREEN_HEIGHT)).current;
   const backdrop = useRef(new Animated.Value(0)).current;
   const lastOrder = useRef<PendingOrder | null>(null);
 
   useEffect(() => {
     if (order) {
+      setLeftAt(new Date().toISOString());
       setMounted(true);
       Animated.parallel([
         Animated.timing(backdrop, { toValue: 1, duration: 200, useNativeDriver: true }),
@@ -55,6 +63,32 @@ export function OrderDetailSheet({
   const shown = order ?? lastOrder.current;
   if (order) lastOrder.current = order;
   if (!shown) return null;
+
+  const canLeave = !shown.goodsLeftAt && shown.approvalStatus !== "rejected" && shown.status !== "syncing";
+
+  async function recordGoodsLeft() {
+    if (!shown) return;
+    setSaving(true);
+    try {
+      const savedHere = await setOrderGoodsLeft(shown.clientId, leftAt);
+      const result = savedHere
+        ? { ok: true as const }
+        : shown.serverId
+          ? await sendGoodsLeft(shown.serverId, leftAt)
+          : { ok: false as const, error: "This order is being sent. Try again in a moment." };
+      if (!result.ok) {
+        Alert.alert("Not recorded", result.error);
+        return;
+      }
+      onChanged();
+      onClose();
+    } catch (err) {
+      console.error("recordGoodsLeft: failed", err);
+      Alert.alert("Not recorded", "Something went wrong on this phone. Try again.");
+    } finally {
+      setSaving(false);
+    }
+  }
 
   const quantity = shown.items.reduce((sum, i) => sum + (i.finalQuantity ?? i.quantity), 0);
   const total = orderTotal(shown);
@@ -89,9 +123,6 @@ export function OrderDetailSheet({
             <Text style={styles.totalsSub}>
               {shown.items.length} item{shown.items.length !== 1 ? "s" : ""} · {formatQty(quantity)} m² total
             </Text>
-            {shown.approvalStatus !== "approved" && (
-              <Text style={styles.estimateNote}>Estimated — final total set when approved</Text>
-            )}
           </View>
 
           {shown.status === "synced" && shown.approvalStatus && (
@@ -118,6 +149,12 @@ export function OrderDetailSheet({
                 minute: "2-digit",
               })}
             />
+            {shown.approvalStatus !== "rejected" && (
+              <>
+                <Divider />
+                <InfoRow icon="cube-outline" label="Goods" value={goodsLabel(shown)} />
+              </>
+            )}
             {shown.notes && (
               <>
                 <Divider />
@@ -159,7 +196,22 @@ export function OrderDetailSheet({
             })}
           </View>
 
-          {shown.status === "synced" && shown.approvalStatus === "approved" && shown.serverId && (
+          {canLeave && (
+            <View style={{ gap: 10 }}>
+              <LeftDay value={leftAt} onChange={setLeftAt} />
+              <Pressable
+                style={[styles.returnButton, saving && { opacity: 0.5 }]}
+                onPress={recordGoodsLeft}
+                disabled={saving}
+                accessibilityRole="button"
+              >
+                <Ionicons name="checkmark-outline" size={16} color={colors.ink} />
+                <Text style={styles.returnButtonText}>{saving ? "Saving…" : "Goods left the shop"}</Text>
+              </Pressable>
+            </View>
+          )}
+
+          {shown.status === "synced" && shown.goodsLeftAt && shown.serverId && (
             <Pressable style={styles.returnButton} onPress={() => setReturnSheetOpen(true)}>
               <Ionicons name="return-up-back-outline" size={16} color={colors.ink} />
               <Text style={styles.returnButtonText}>Request return</Text>
@@ -245,7 +297,6 @@ function makeStyles(colors: ThemeColors) {
     total: { fontFamily: fonts.semibold, fontSize: 30, color: colors.text },
     totalCurrency: { fontFamily: fonts.medium, fontSize: 15, color: colors.textMuted },
     totalsSub: { fontFamily: fonts.regular, fontSize: 13, color: colors.textMuted, marginTop: 2 },
-    estimateNote: { fontFamily: fonts.regular, fontSize: 12, color: colors.textMuted, marginTop: 3 },
 
     infoCard: { backgroundColor: colors.surfaceMuted, borderRadius: radius.lg, paddingHorizontal: 14 },
     infoRow: { flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 13 },

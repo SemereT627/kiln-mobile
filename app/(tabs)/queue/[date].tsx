@@ -22,7 +22,7 @@ export default function QueueDayScreen() {
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
-  const { orders, reload } = useOrders();
+  const { orders, reload, refresh } = useOrders();
   const [selectedOrder, setSelectedOrder] = useState<PendingOrder | null>(null);
 
   const group = useMemo(() => {
@@ -87,7 +87,7 @@ export default function QueueDayScreen() {
         )}
       />
 
-      <OrderDetailSheet order={selectedOrder} onClose={() => setSelectedOrder(null)} onDiscard={handleDiscard} onEdit={handleEdit} />
+      <OrderDetailSheet order={selectedOrder} onClose={() => setSelectedOrder(null)} onDiscard={handleDiscard} onEdit={handleEdit} onChanged={refresh} />
     </View>
   );
 }

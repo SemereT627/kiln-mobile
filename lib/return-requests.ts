@@ -85,3 +85,31 @@ export async function submitReturnRequest(
     return { ok: false, error: "Network error — check your connection and try again." };
   }
 }
+
+/** Tells the server that the goods of an order it already has left the shop. */
+export async function sendGoodsLeft(
+  serverId: string,
+  leftAt: string,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const {
+    data: { session },
+  } = await supabase.auth.getSession();
+  if (!session) return { ok: false, error: "No connection. Try again when you are online." };
+
+  try {
+    const res = await fetch(`${API_BASE_URL}/api/orders/${serverId}/left`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${session.access_token}`,
+      },
+      body: JSON.stringify({ leftAt }),
+    });
+    if (res.ok) return { ok: true };
+    const json = await res.json().catch(() => ({}));
+    return { ok: false, error: json.error || "The server could not record it. Try again." };
+  } catch (err) {
+    console.error("sendGoodsLeft: failed", err);
+    return { ok: false, error: "No connection. Try again when you are online." };
+  }
+}
