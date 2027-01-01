@@ -4,17 +4,10 @@ import { Ionicons } from "@expo/vector-icons";
 import { useTheme } from "@/context/theme-context";
 import { fonts, radius } from "@/constants/theme";
 
-/** Dashed row divider like the web's tables. A one-sided dashed border draws
- * solid on Android, so this clips a fully bordered box to its top edge. */
-export function DashedLine({ style }: { style?: ViewStyle }) {
+/** Thin line between rows. */
+export function Divider({ style }: { style?: ViewStyle }) {
   const { colors } = useTheme();
-  return (
-    <View style={[{ height: 1, overflow: "hidden" }, style]}>
-      <View
-        style={{ height: 2, borderWidth: 1, borderColor: colors.border, borderStyle: "dashed", borderRadius: 1 }}
-      />
-    </View>
-  );
+  return <View style={[{ height: 1, backgroundColor: colors.border }, style]} />;
 }
 
 /** Page title + muted subtitle, with an optional control on the right. */
@@ -33,7 +26,7 @@ export function ScreenHeader({
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, paddingTop: topInset + 12, paddingBottom: 12 }}>
       <View style={{ flex: 1, minWidth: 0 }}>
-        <Text style={{ fontFamily: fonts.bold, fontSize: 24, color: colors.text, letterSpacing: -0.4 }} numberOfLines={1}>
+        <Text style={{ fontFamily: fonts.semibold, fontSize: 23, color: colors.text, letterSpacing: -0.7 }} numberOfLines={1}>
           {title}
         </Text>
         {subtitle ? (
@@ -57,7 +50,7 @@ export function money(n: number) {
   return n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
-/** Round navy chip holding a card's icon (the web's DashCard header). */
+/** Small soft square holding a card's icon. */
 export function IconChip({ icon, size = 32 }: { icon: keyof typeof Ionicons.glyphMap; size?: number }) {
   const { colors } = useTheme();
   return (
@@ -65,18 +58,18 @@ export function IconChip({ icon, size = 32 }: { icon: keyof typeof Ionicons.glyp
       style={{
         width: size,
         height: size,
-        borderRadius: radius.pill,
-        backgroundColor: colors.ink,
+        borderRadius: radius.sm,
+        backgroundColor: colors.primarySoft,
         alignItems: "center",
         justifyContent: "center",
       }}
     >
-      <Ionicons name={icon} size={size / 2} color={colors.onInk} />
+      <Ionicons name={icon} size={size * 0.55} color={colors.primaryText} />
     </View>
   );
 }
 
-/** Grey pill track with a navy selected pill (payment, period, calendar). */
+/** Grey track with a white selected option (payment, period, calendar). */
 export function PillTabs<T extends string>({
   options,
   value,
@@ -96,7 +89,7 @@ export function PillTabs<T extends string>({
     <View
       accessibilityRole="tablist"
       style={[
-        { flexDirection: "row", padding: size === "sm" ? 3 : 4, borderRadius: radius.pill, backgroundColor: colors.surfaceMuted },
+        { flexDirection: "row", padding: 3, borderRadius: 11, backgroundColor: colors.surfaceMuted },
         style,
       ]}
     >
@@ -112,10 +105,11 @@ export function PillTabs<T extends string>({
               flex: size === "sm" ? undefined : 1,
               height,
               paddingHorizontal: size === "sm" ? 12 : 8,
-              borderRadius: radius.pill,
+              borderRadius: 9,
               alignItems: "center",
               justifyContent: "center",
-              backgroundColor: active ? colors.ink : "transparent",
+              backgroundColor: active ? colors.surface : "transparent",
+              elevation: active ? 1 : 0,
             }}
           >
             <Text
@@ -123,7 +117,7 @@ export function PillTabs<T extends string>({
               style={{
                 fontFamily: active ? fonts.semibold : fonts.medium,
                 fontSize: size === "sm" ? 12 : 14,
-                color: active ? colors.onInk : colors.text,
+                color: active ? colors.text : colors.textMuted,
               }}
             >
               {opt.label}
@@ -141,20 +135,18 @@ export function StatusPill({
   color,
   bg,
   icon,
-  mono,
 }: {
   label: string;
   color: string;
   bg: string;
   icon?: keyof typeof Ionicons.glyphMap;
-  mono?: boolean;
 }) {
   return (
     <View style={[pillStyles.pill, { backgroundColor: bg }]}>
       {icon && <Ionicons name={icon} size={13} color={color} />}
       <Text
         numberOfLines={1}
-        style={[pillStyles.text, { color, fontFamily: mono ? fonts.monoSemibold : fonts.semibold }]}
+        style={[pillStyles.text, { color, fontFamily: fonts.semibold }]}
       >
         {label}
       </Text>

@@ -1,75 +1,74 @@
 export type ThemeColors = typeof lightColors;
 
-// MoonRow tokens, same as kiln-web's app/globals.css (oklch converted to hex):
-// grey page, white borderless cards, navy "ink" for chips and the active tab,
-// terracotta primary for the main action only.
+// Same colours as kiln-web's app/globals.css: cool grey page, white cards,
+// near-black main buttons, blue for links and selected things.
 export const lightColors = {
-  /** Button and chip fills (white text on top). */
-  primary: "#b35025",
-  /** Primary used as text or an icon on a card or the page. */
-  primaryText: "#b35025",
-  primarySoft: "#ffe1d2",
-  onPrimarySoft: "#8a3712",
-  ink: "#16213a",
+  /** Main button fill; its text and icons use onPrimary. */
+  primary: "#111111",
+  onPrimary: "#ffffff",
+  /** Links, selected things, and icons on a card or the page. */
+  primaryText: "#2160dc",
+  primarySoft: "#f0f4fe",
+  onPrimarySoft: "#2160dc",
+  ink: "#111111",
   onInk: "#ffffff",
   /** Secondary text on an ink surface (cart bar). */
-  onInkMuted: "#cbd1df",
+  onInkMuted: "#c4c8cf",
   /** "Synced" dot. */
-  live: "#009b58",
-  success: "#00794a",
-  successSoft: "#e6f6ee",
+  live: "#05c97f",
+  success: "#08794f",
+  successSoft: "#eefbf6",
   warning: "#8a5300",
-  warningSoft: "#fff3dc",
-  danger: "#b40009",
-  dangerSoft: "#fde8e8",
+  warningSoft: "#fff6e2",
+  danger: "#b3261e",
+  dangerSoft: "#fdecec",
   text: "#16181d",
-  textMuted: "#5b5b5b",
-  textFaint: "#8f8f8f",
-  border: "#e5e5e5",
+  textMuted: "#565b64",
+  textFaint: "#6a6f79",
+  border: "#ececef",
   surface: "#ffffff",
-  surfaceMuted: "#f5f5f5",
-  background: "#f1f2f4",
-  scrim: "rgba(22,33,58,0.45)",
-  chartApproved: "#b35025",
-  chartRejected: "#a5a5a5",
+  surfaceMuted: "#f1f1f3",
+  background: "#f6f7f9",
+  scrim: "rgba(16,20,28,0.45)",
+  chartApproved: "#3b7bea",
+  chartRejected: "#c4c8cf",
 };
 
 export const darkColors: ThemeColors = {
-  primary: "#bd5429",
-  primaryText: "#ef8a60",
-  primarySoft: "#481803",
-  onPrimarySoft: "#f39f7f",
-  ink: "#cbd1df",
-  onInk: "#141922",
-  onInkMuted: "#3a4152",
-  live: "#00b66d",
+  primary: "#f1f2f4",
+  onPrimary: "#111111",
+  primaryText: "#7ba6ff",
+  primarySoft: "#1f2d4a",
+  onPrimarySoft: "#a9c5ff",
+  ink: "#f1f2f4",
+  onInk: "#111111",
+  onInkMuted: "#4c515a",
+  live: "#05c97f",
   success: "#3fd18f",
   successSoft: "rgba(0,182,109,0.16)",
   warning: "#ffbe4d",
   warningSoft: "rgba(255,167,20,0.16)",
   danger: "#ff8a8c",
   dangerSoft: "rgba(255,100,103,0.16)",
-  text: "#fafafa",
-  textMuted: "#ababab",
-  textFaint: "#7a7876",
+  text: "#f1f2f4",
+  textMuted: "#a5abb6",
+  textFaint: "#8b919c",
   border: "rgba(255,255,255,0.08)",
-  surface: "#191715",
-  surfaceMuted: "#272523",
-  background: "#0e0c0b",
+  surface: "#1f2126",
+  surfaceMuted: "#2b2e35",
+  background: "#16181c",
   scrim: "rgba(0,0,0,0.6)",
-  chartApproved: "#df784e",
-  chartRejected: "#6b6967",
+  chartApproved: "#7ba6ff",
+  chartRejected: "#6a6f79",
 };
 
-// Inter for text, Geist Mono for prices and quantities — same as kiln-web.
+// Inter everywhere, same as kiln-web.
 // Each weight is its own family: never pair these with fontWeight.
 export const fonts = {
   regular: "Inter_400Regular",
   medium: "Inter_500Medium",
   semibold: "Inter_600SemiBold",
   bold: "Inter_700Bold",
-  mono: "GeistMono_500Medium",
-  monoSemibold: "GeistMono_600SemiBold",
 };
 
 export const spacing = {
@@ -85,8 +84,8 @@ export const radius = {
   sm: 8,
   md: 12,
   lg: 16,
-  card: 20,
-  sheet: 28,
+  card: 16,
+  sheet: 24,
   pill: 999,
 };
 
@@ -102,7 +101,7 @@ export function getShadow(scheme: "light" | "dark") {
             elevation: 10,
           }
         : {
-            shadowColor: "#16213a",
+            shadowColor: "#1a1e2a",
             shadowOpacity: 0.12,
             shadowRadius: 16,
             shadowOffset: { width: 0, height: 8 },

@@ -4,7 +4,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { useTheme } from "@/context/theme-context";
 import { fonts, radius, type ThemeColors } from "@/constants/theme";
 import type { PendingOrder } from "@/lib/db";
-import { DashedLine, StatusPill, money } from "@/components/moonrow";
+import { Divider, StatusPill, money } from "@/components/moonrow";
 
 export function getSyncStatusMap(
   colors: ThemeColors,
@@ -152,7 +152,7 @@ export function OrderCard({
           {order.approvalStatus !== "approved" ? " · estimated until approved" : ""}
         </Text>
 
-        <DashedLine />
+        <Divider />
         <View style={styles.itemsPreview}>
           {order.items.slice(0, 2).map((line) => {
             const adjusted =
@@ -222,12 +222,12 @@ function makeStyles(colors: ThemeColors) {
       gap: 10,
     },
     headerRow: { flexDirection: "row", alignItems: "center", gap: 8 },
-    ref: { fontFamily: fonts.monoSemibold, fontSize: 13, color: colors.text },
+    ref: { fontFamily: fonts.semibold, fontSize: 13, color: colors.text },
     time: { fontFamily: fonts.regular, fontSize: 13, color: colors.textMuted },
 
     totalsRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
-    total: { flexShrink: 1, fontFamily: fonts.monoSemibold, fontSize: 22, color: colors.text },
-    totalCurrency: { fontFamily: fonts.mono, fontSize: 13, color: colors.textMuted },
+    total: { flexShrink: 1, fontFamily: fonts.semibold, fontSize: 22, color: colors.text },
+    totalCurrency: { fontFamily: fonts.medium, fontSize: 13, color: colors.textMuted },
     totalsSub: { fontFamily: fonts.regular, fontSize: 12, color: colors.textMuted, marginTop: -4 },
     paymentChip: {
       flexDirection: "row",
@@ -244,7 +244,7 @@ function makeStyles(colors: ThemeColors) {
     itemsPreview: { gap: 6 },
     itemRow: { flexDirection: "row", justifyContent: "space-between", gap: 12 },
     itemName: { flex: 1, fontFamily: fonts.regular, fontSize: 13, color: colors.text },
-    itemQty: { fontFamily: fonts.mono, fontSize: 13, color: colors.textMuted },
+    itemQty: { fontFamily: fonts.medium, fontSize: 13, color: colors.textMuted },
     itemQtyOriginal: { textDecorationLine: "line-through", color: colors.textFaint },
     itemQtyFinal: { color: colors.text },
     moreItems: { fontFamily: fonts.regular, fontSize: 12, color: colors.textMuted },

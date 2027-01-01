@@ -9,7 +9,7 @@ import { useAuth } from "@/context/auth-context";
 import { OrderCard, orderTotal } from "@/components/order-card";
 import { OrderDetailSheet } from "@/components/order-detail-sheet";
 import { OrderDateFilter, type DateFilter } from "@/components/order-date-filter";
-import { DashedLine, IconChip, ScreenHeader, bothCalendars, money } from "@/components/moonrow";
+import { Divider, IconChip, ScreenHeader, bothCalendars, money } from "@/components/moonrow";
 import { useTheme } from "@/context/theme-context";
 import { fonts, radius, type ThemeColors } from "@/constants/theme";
 import { groupOrdersByDate, type OrderDayGroup } from "@/lib/order-groups";
@@ -178,7 +178,7 @@ export default function QueueScreen() {
               ]}
               onPress={() => router.push(`/queue/${encodeURIComponent(item.group.dateKey)}`)}
             >
-              {!item.first && <DashedLine />}
+              {!item.first && <Divider />}
               <View style={styles.dayRowInner}>
                 <View style={{ flex: 1, minWidth: 0 }}>
                   <Text style={styles.dayRowTitle} numberOfLines={1}>
@@ -300,13 +300,13 @@ function makeStyles(colors: ThemeColors) {
     summaryHead: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 16 },
     summaryTitle: { fontFamily: fonts.medium, fontSize: 15, color: colors.text },
     summarySub: { fontFamily: fonts.regular, fontSize: 12, color: colors.textMuted, marginTop: 2 },
-    summaryTotal: { flexShrink: 1, fontFamily: fonts.monoSemibold, fontSize: 18, color: colors.text },
-    summaryUnit: { fontFamily: fonts.mono, fontSize: 12, color: colors.textMuted },
+    summaryTotal: { flexShrink: 1, fontFamily: fonts.semibold, fontSize: 18, color: colors.text },
+    summaryUnit: { fontFamily: fonts.medium, fontSize: 12, color: colors.textMuted },
     statCols: { flexDirection: "row", marginTop: 16, borderTopWidth: 1, borderTopColor: colors.border },
     statCol: { flex: 1, alignItems: "center", paddingTop: 12, paddingBottom: 10 },
     statColMiddle: { borderLeftWidth: 1, borderRightWidth: 1, borderColor: colors.border },
     statLabel: { fontFamily: fonts.regular, fontSize: 13, color: colors.text },
-    statValue: { fontFamily: fonts.monoSemibold, fontSize: 15, color: colors.text },
+    statValue: { fontFamily: fonts.semibold, fontSize: 15, color: colors.text },
     statBar: { marginTop: 6, width: 16, height: 2, borderRadius: radius.pill },
 
     earlierLabel: {
@@ -324,6 +324,6 @@ function makeStyles(colors: ThemeColors) {
     dayRowInner: { flexDirection: "row", alignItems: "center", gap: 12, height: 64 },
     dayRowTitle: { fontFamily: fonts.semibold, fontSize: 14, color: colors.text },
     dayRowSub: { fontFamily: fonts.regular, fontSize: 12, color: colors.textMuted, marginTop: 2 },
-    dayRowTotal: { fontFamily: fonts.monoSemibold, fontSize: 14, color: colors.text },
+    dayRowTotal: { fontFamily: fonts.semibold, fontSize: 14, color: colors.text },
   });
 }

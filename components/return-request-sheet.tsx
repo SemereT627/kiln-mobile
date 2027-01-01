@@ -17,7 +17,7 @@ import { useTheme } from "@/context/theme-context";
 import { fonts, radius, type ThemeColors } from "@/constants/theme";
 import { fetchOrderDetail, submitReturnRequest, type OrderDetail } from "@/lib/return-requests";
 import { formatQty } from "./order-card";
-import { DashedLine } from "./moonrow";
+import { Divider } from "./moonrow";
 
 /** How much of an item is still eligible for a *new* return request right
  * now: ordered minus already-returned minus already-pending-requested
@@ -118,7 +118,7 @@ export function ReturnRequestSheet({
               <View style={styles.card}>
                 {returnable.map((item, i) => (
                   <View key={item.id}>
-                    {i > 0 && <DashedLine />}
+                    {i > 0 && <Divider />}
                     <View style={styles.itemRow}>
                       <View style={{ flex: 1, minWidth: 0 }}>
                         <Text style={styles.itemName}>{item.productName}</Text>
@@ -163,7 +163,7 @@ export function ReturnRequestSheet({
                   <View style={styles.card}>
                     {detail.returnRequests.map((rr, i) => (
                       <View key={rr.id}>
-                        {i > 0 && <DashedLine />}
+                        {i > 0 && <Divider />}
                         <View style={styles.historyRow}>
                           <Text style={styles.historyStatus}>
                             {rr.status === "pending"
@@ -227,7 +227,7 @@ function makeStyles(colors: ThemeColors) {
       borderRadius: radius.pill,
       paddingHorizontal: 14,
       textAlign: "right",
-      fontFamily: fonts.monoSemibold,
+      fontFamily: fonts.semibold,
       fontSize: 15,
       color: colors.text,
       backgroundColor: colors.surfaceMuted,
@@ -245,7 +245,7 @@ function makeStyles(colors: ThemeColors) {
     },
     historyRow: { flexDirection: "row", justifyContent: "space-between", gap: 12, paddingVertical: 12 },
     historyStatus: { flex: 1, fontFamily: fonts.medium, fontSize: 13, color: colors.text },
-    historyMeta: { fontFamily: fonts.mono, fontSize: 12, color: colors.textMuted },
+    historyMeta: { fontFamily: fonts.medium, fontSize: 12, color: colors.textMuted },
     footer: { paddingHorizontal: 16, paddingTop: 8 },
     submitButton: {
       height: 56,
@@ -255,6 +255,6 @@ function makeStyles(colors: ThemeColors) {
       justifyContent: "center",
     },
     submitButtonDisabled: { opacity: 0.5 },
-    submitButtonText: { fontFamily: fonts.semibold, fontSize: 16, color: "#fff" },
+    submitButtonText: { fontFamily: fonts.semibold, fontSize: 16, color: colors.onPrimary },
   });
 }

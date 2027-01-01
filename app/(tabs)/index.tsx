@@ -36,7 +36,7 @@ import { useTheme } from "@/context/theme-context";
 import { fonts, radius, getShadow, type ThemeColors } from "@/constants/theme";
 import { formatQty, orderRef } from "@/components/order-card";
 import {
-  DashedLine,
+  Divider,
   IconChip,
   PillTabs,
   ScreenHeader,
@@ -333,9 +333,7 @@ export default function SellScreen() {
 
       <View style={styles.top}>
         <View style={styles.catalogCard}>
-          <View style={styles.catalogChip}>
-            <Ionicons name="cube-outline" size={18} color="#fff" />
-          </View>
+          <IconChip icon="cube-outline" size={36} />
           <View style={{ flex: 1, minWidth: 0 }}>
             <Text style={styles.cardTitle}>Catalog</Text>
             <Text style={styles.cardSub} numberOfLines={1}>
@@ -481,8 +479,7 @@ export default function SellScreen() {
                 </Text>
                 <View style={{ marginTop: 4 }}>
                   <StatusPill
-                    mono
-                    label={`${formatQty(Math.max(0, estimatedAvailable))} ${selected?.measurementUnit ?? ""} left`}
+                            label={`${formatQty(Math.max(0, estimatedAvailable))} ${selected?.measurementUnit ?? ""} left`}
                     color={selectedLevel.color}
                     bg={selectedLevel.bg}
                   />
@@ -499,7 +496,7 @@ export default function SellScreen() {
             </View>
 
             <View>
-              <DashedLine />
+              <Divider />
               <View style={styles.priceRow}>
                 <Text style={styles.mutedLabel}>Price</Text>
                 <Text style={styles.priceValue}>
@@ -513,7 +510,7 @@ export default function SellScreen() {
                   )}
                 </Text>
               </View>
-              <DashedLine />
+              <Divider />
             </View>
 
             <View style={{ gap: 10 }}>
@@ -581,7 +578,7 @@ export default function SellScreen() {
                 onPress={addToCart}
                 disabled={!quantity}
               >
-                <Ionicons name="add" size={18} color="#fff" />
+                <Ionicons name="add" size={18} color={colors.onPrimary} />
                 <Text style={styles.buttonPrimaryText}>Add to cart</Text>
               </Pressable>
             </View>
@@ -619,7 +616,7 @@ export default function SellScreen() {
             <View style={styles.listCard}>
               {cart.map((item, i) => (
                 <View key={item.ceramicId}>
-                  {i > 0 && <DashedLine />}
+                  {i > 0 && <Divider />}
                   <View style={styles.cartLine}>
                     <View style={styles.cartLineTop}>
                       <Text style={styles.cartLineName} numberOfLines={1}>
@@ -711,7 +708,7 @@ export default function SellScreen() {
                 <Text style={styles.mutedLabel}>Items</Text>
                 <Text style={styles.summaryValue}>{cart.length}</Text>
               </View>
-              <DashedLine />
+              <Divider />
               <View style={styles.summaryRow}>
                 <Text style={styles.cardTitle}>Total</Text>
                 <Text style={styles.reviewTotal}>
@@ -729,7 +726,7 @@ export default function SellScreen() {
               disabled={submitDisabled}
             >
               <Text style={styles.buttonPrimaryText}>{submitting ? "Submitting…" : "Submit order"}</Text>
-              {!submitting && <Ionicons name="arrow-forward" size={18} color="#fff" />}
+              {!submitting && <Ionicons name="arrow-forward" size={18} color={colors.onPrimary} />}
             </Pressable>
             <Text style={styles.footNote}>Saved on this phone first. Admin approves it on the web.</Text>
           </View>
@@ -788,7 +785,7 @@ function ErrorState({ onRetry }: { onRetry: () => void }) {
       <Text style={styles.emptyTitle}>Can't reach the server</Text>
       <Text style={styles.emptySubtitle}>Check your connection, then try again.</Text>
       <Pressable style={[styles.button, styles.buttonPrimary, styles.retryButton]} onPress={onRetry}>
-        <Ionicons name="refresh" size={16} color="#fff" />
+        <Ionicons name="refresh" size={16} color={colors.onPrimary} />
         <Text style={styles.buttonPrimaryText}>Retry</Text>
       </Pressable>
     </View>
@@ -852,8 +849,8 @@ function CartBar({ count, total, onPress }: { count: number; total: number; onPr
           </Text>
         </View>
         <View style={styles.cartAction}>
-          <Text style={styles.buttonPrimaryText}>Review</Text>
-          <Ionicons name="arrow-forward" size={16} color="#fff" />
+          <Text style={styles.cartActionText}>Review</Text>
+          <Ionicons name="arrow-forward" size={16} color={colors.ink} />
         </View>
       </Pressable>
     </Animated.View>
@@ -904,7 +901,7 @@ function CatalogRow({
       onPress={() => !blocked && onPress(item)}
       disabled={blocked}
     >
-      {!first && <DashedLine />}
+      {!first && <Divider />}
       <View style={[styles.rowInner, blocked && styles.rowDisabled]}>
         <Thumb uri={item.imageUrl} size={48} />
         <View style={{ flex: 1, minWidth: 0 }}>
@@ -925,7 +922,6 @@ function CatalogRow({
             </Text>
           )}
           <StatusPill
-            mono
             label={isOut ? "Out of stock" : `${estimatedStock.toFixed(2)} ${item.measurementUnit}`}
             color={level.color}
             bg={level.bg}
@@ -962,14 +958,6 @@ function makeStyles(colors: ThemeColors) {
       borderRadius: radius.card,
       backgroundColor: colors.surface,
     },
-    catalogChip: {
-      width: 36,
-      height: 36,
-      borderRadius: 10,
-      backgroundColor: colors.primary,
-      alignItems: "center",
-      justifyContent: "center",
-    },
     cardTitle: { fontFamily: fonts.semibold, fontSize: 14, color: colors.text },
     cardSub: { fontFamily: fonts.regular, fontSize: 12, color: colors.textMuted, marginTop: 2 },
     vDivider: { width: 1, height: 24, backgroundColor: colors.border },
@@ -998,8 +986,8 @@ function makeStyles(colors: ThemeColors) {
       alignItems: "center",
       gap: 10,
       height: 48,
-      paddingHorizontal: 18,
-      borderRadius: radius.pill,
+      paddingHorizontal: 14,
+      borderRadius: 11,
       backgroundColor: colors.surface,
     },
     search: { flex: 1, fontFamily: fonts.regular, fontSize: 15, color: colors.text, height: "100%" },
@@ -1024,8 +1012,8 @@ function makeStyles(colors: ThemeColors) {
     rowTitle: { fontFamily: fonts.semibold, fontSize: 15, color: colors.text },
     rowSubtitle: { fontFamily: fonts.regular, fontSize: 12, color: colors.textMuted, marginTop: 3 },
     rowRight: { alignItems: "flex-end", gap: 6, flexShrink: 0, maxWidth: "42%" },
-    rowPrice: { fontFamily: fonts.monoSemibold, fontSize: 13, color: colors.text },
-    unitText: { fontFamily: fonts.mono, color: colors.textMuted },
+    rowPrice: { fontFamily: fonts.semibold, fontSize: 13, color: colors.text },
+    unitText: { fontFamily: fonts.medium, color: colors.textMuted },
 
     emptyWrap: { alignItems: "center", marginTop: 72, paddingHorizontal: 32, gap: 4 },
     emptyTitle: { fontFamily: fonts.semibold, fontSize: 15, color: colors.text, marginTop: 12 },
@@ -1059,9 +1047,9 @@ function makeStyles(colors: ThemeColors) {
       alignItems: "center",
       justifyContent: "center",
     },
-    cartCountText: { fontFamily: fonts.monoSemibold, fontSize: 15, color: colors.onInk },
+    cartCountText: { fontFamily: fonts.semibold, fontSize: 15, color: colors.onInk },
     cartLabel: { fontFamily: fonts.regular, fontSize: 12, color: colors.onInkMuted },
-    cartTotal: { fontFamily: fonts.monoSemibold, fontSize: 16, color: colors.onInk },
+    cartTotal: { fontFamily: fonts.semibold, fontSize: 16, color: colors.onInk },
     cartAction: {
       flexDirection: "row",
       alignItems: "center",
@@ -1069,8 +1057,9 @@ function makeStyles(colors: ThemeColors) {
       height: 44,
       paddingHorizontal: 18,
       borderRadius: radius.pill,
-      backgroundColor: colors.primary,
+      backgroundColor: colors.onInk,
     },
+    cartActionText: { fontFamily: fonts.semibold, fontSize: 15, color: colors.ink },
 
     modalOverlay: { flex: 1, justifyContent: "flex-end", backgroundColor: colors.scrim },
     modalScrim: StyleSheet.absoluteFill,
@@ -1093,20 +1082,20 @@ function makeStyles(colors: ThemeColors) {
       paddingVertical: 14,
     },
     mutedLabel: { fontFamily: fonts.regular, fontSize: 14, color: colors.textMuted },
-    priceValue: { fontFamily: fonts.monoSemibold, fontSize: 15, color: colors.text },
+    priceValue: { fontFamily: fonts.semibold, fontSize: 15, color: colors.text },
     fieldLabel: { fontFamily: fonts.medium, fontSize: 14, color: colors.text },
     stepper: {
       flexDirection: "row",
       alignItems: "center",
       height: 64,
       paddingHorizontal: 8,
-      borderRadius: radius.pill,
+      borderRadius: radius.lg,
       backgroundColor: colors.surfaceMuted,
     },
     stepButton: {
       width: 48,
       height: 48,
-      borderRadius: radius.pill,
+      borderRadius: radius.md,
       backgroundColor: colors.surface,
       alignItems: "center",
       justifyContent: "center",
@@ -1115,7 +1104,7 @@ function makeStyles(colors: ThemeColors) {
     stepInput: {
       flex: 1,
       textAlign: "center",
-      fontFamily: fonts.monoSemibold,
+      fontFamily: fonts.semibold,
       fontSize: 28,
       color: colors.text,
       paddingVertical: 0,
@@ -1131,7 +1120,7 @@ function makeStyles(colors: ThemeColors) {
     },
     warnText: { flex: 1, fontFamily: fonts.regular, fontSize: 12, lineHeight: 16, color: colors.warning },
     totalRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "baseline" },
-    totalValue: { fontFamily: fonts.monoSemibold, fontSize: 22, color: colors.text },
+    totalValue: { fontFamily: fonts.semibold, fontSize: 22, color: colors.text },
 
     actions: { flexDirection: "row", gap: 10 },
     button: {
@@ -1145,7 +1134,7 @@ function makeStyles(colors: ThemeColors) {
     },
     buttonTall: { flex: 0, height: 56 },
     buttonPrimary: { backgroundColor: colors.primary },
-    buttonPrimaryText: { fontFamily: fonts.semibold, fontSize: 15, color: "#fff" },
+    buttonPrimaryText: { fontFamily: fonts.semibold, fontSize: 15, color: colors.onPrimary },
     buttonOutline: { borderWidth: 1, borderColor: colors.ink },
     buttonOutlineText: { fontFamily: fonts.semibold, fontSize: 15, color: colors.ink },
     disabled: { opacity: 0.5 },
@@ -1158,9 +1147,9 @@ function makeStyles(colors: ThemeColors) {
     cartLine: { paddingHorizontal: 16, paddingVertical: 12, gap: 8 },
     cartLineTop: { flexDirection: "row", alignItems: "center", gap: 10 },
     cartLineName: { flex: 1, fontFamily: fonts.semibold, fontSize: 14, color: colors.text },
-    cartLineTotal: { fontFamily: fonts.monoSemibold, fontSize: 14, color: colors.text },
+    cartLineTotal: { fontFamily: fonts.semibold, fontSize: 14, color: colors.text },
     cartLineBottom: { flexDirection: "row", alignItems: "center", gap: 8 },
-    cartLineQty: { flex: 1, fontFamily: fonts.mono, fontSize: 12, color: colors.textMuted },
+    cartLineQty: { flex: 1, fontFamily: fonts.medium, fontSize: 12, color: colors.textMuted },
     smallButton: {
       width: 32,
       height: 32,
@@ -1180,8 +1169,8 @@ function makeStyles(colors: ThemeColors) {
     },
     notes: { borderRadius: 14, height: 76, paddingTop: 12, textAlignVertical: "top" },
     summaryRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "baseline" },
-    summaryValue: { fontFamily: fonts.mono, fontSize: 14, color: colors.textMuted },
-    reviewTotal: { fontFamily: fonts.monoSemibold, fontSize: 24, color: colors.text },
+    summaryValue: { fontFamily: fonts.medium, fontSize: 14, color: colors.textMuted },
+    reviewTotal: { fontFamily: fonts.semibold, fontSize: 24, color: colors.text },
     reviewFooter: { paddingHorizontal: 16, paddingTop: 8, gap: 10 },
     footNote: { fontFamily: fonts.regular, fontSize: 12, color: colors.textMuted, textAlign: "center" },
   });

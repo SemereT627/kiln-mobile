@@ -48,7 +48,7 @@ export default function LoginScreen() {
     >
       <View style={styles.brand}>
         <View style={styles.brandMark}>
-          <Ionicons name="storefront-outline" size={28} color="#fff" />
+          <Ionicons name="storefront-outline" size={28} color={colors.onPrimary} />
         </View>
         <Text style={styles.title}>Kiln</Text>
         <Text style={styles.subtitle}>Sign in to record sales.</Text>
@@ -99,7 +99,7 @@ export default function LoginScreen() {
         )}
 
         <Pressable style={[styles.button, disabled && styles.buttonDisabled]} onPress={handleSubmit} disabled={disabled}>
-          {submitting ? <ActivityIndicator color="#fff" /> : <Text style={styles.buttonText}>Sign in</Text>}
+          {submitting ? <ActivityIndicator color={colors.onPrimary} /> : <Text style={styles.buttonText}>Sign in</Text>}
         </Pressable>
       </View>
 
@@ -154,7 +154,7 @@ function makeStyles(colors: ThemeColors) {
       justifyContent: "center",
     },
     buttonDisabled: { opacity: 0.5 },
-    buttonText: { fontFamily: fonts.semibold, fontSize: 16, color: "#fff" },
+    buttonText: { fontFamily: fonts.semibold, fontSize: 16, color: colors.onPrimary },
     footNote: { fontFamily: fonts.regular, fontSize: 13, color: colors.textMuted, textAlign: "center", marginTop: 18 },
   });
 }

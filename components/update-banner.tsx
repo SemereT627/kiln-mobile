@@ -84,7 +84,7 @@ export function UpdateBanner() {
           accessibilityRole="button"
           style={[styles.restart, { backgroundColor: colors.primary, opacity: restarting ? 0.6 : 1 }]}
         >
-          <Text style={styles.restartText}>{restarting ? "Restarting…" : "Restart"}</Text>
+          <Text style={[styles.restartText, { color: colors.onPrimary }]}>{restarting ? "Restarting…" : "Restart"}</Text>
         </Pressable>
       </View>
     </View>
@@ -117,5 +117,5 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     borderRadius: radius.pill,
   },
-  restartText: { fontFamily: fonts.semibold, color: "#ffffff", fontSize: 14 },
+  restartText: { fontFamily: fonts.semibold, fontSize: 14 },
 });

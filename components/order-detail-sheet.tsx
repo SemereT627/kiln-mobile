@@ -6,7 +6,7 @@ import { useTheme } from "@/context/theme-context";
 import { fonts, radius, getShadow, type ThemeColors } from "@/constants/theme";
 import type { PendingOrder } from "@/lib/db";
 import { formatQty, orderRef, orderTotal, getApprovalMap, PAYMENT, REASON_LABEL, SyncBadge } from "./order-card";
-import { DashedLine, StatusPill, money } from "./moonrow";
+import { Divider, StatusPill, money } from "./moonrow";
 import { ReturnRequestSheet } from "./return-request-sheet";
 
 const SCREEN_HEIGHT = Dimensions.get("window").height;
@@ -107,7 +107,7 @@ export function OrderDetailSheet({
 
           <View style={styles.infoCard}>
             <InfoRow icon={payment.icon} label="Payment" value={payment.label + (shown.bankAccount ? ` · ${shown.bankAccount}` : "")} />
-            <DashedLine />
+            <Divider />
             <InfoRow
               icon="calendar-outline"
               label="Submitted"
@@ -120,7 +120,7 @@ export function OrderDetailSheet({
             />
             {shown.notes && (
               <>
-                <DashedLine />
+                <Divider />
                 <InfoRow icon="document-text-outline" label="Notes" value={shown.notes} />
               </>
             )}
@@ -136,7 +136,7 @@ export function OrderDetailSheet({
               const finalPrice = line.finalPriceAtSale ?? line.priceAtSale ?? 0;
               return (
                 <View key={line.ceramicId}>
-                  {i > 0 && <DashedLine />}
+                  {i > 0 && <Divider />}
                   <View style={styles.itemRow}>
                     <View style={{ flex: 1, minWidth: 0 }}>
                       <Text style={styles.itemName}>{line.ceramicName}</Text>
@@ -241,9 +241,9 @@ function makeStyles(colors: ThemeColors) {
     },
     content: { paddingHorizontal: 20, paddingTop: 14, gap: 14 },
     headerRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-    ref: { fontFamily: fonts.monoSemibold, fontSize: 14, color: colors.textMuted },
-    total: { fontFamily: fonts.monoSemibold, fontSize: 30, color: colors.text },
-    totalCurrency: { fontFamily: fonts.mono, fontSize: 15, color: colors.textMuted },
+    ref: { fontFamily: fonts.semibold, fontSize: 14, color: colors.textMuted },
+    total: { fontFamily: fonts.semibold, fontSize: 30, color: colors.text },
+    totalCurrency: { fontFamily: fonts.medium, fontSize: 15, color: colors.textMuted },
     totalsSub: { fontFamily: fonts.regular, fontSize: 13, color: colors.textMuted, marginTop: 2 },
     estimateNote: { fontFamily: fonts.regular, fontSize: 12, color: colors.textMuted, marginTop: 3 },
 
@@ -255,10 +255,10 @@ function makeStyles(colors: ThemeColors) {
     sectionLabel: { fontFamily: fonts.semibold, fontSize: 15, color: colors.text, marginTop: 6 },
     itemRow: { flexDirection: "row", justifyContent: "space-between", gap: 12, paddingVertical: 13 },
     itemName: { fontFamily: fonts.semibold, fontSize: 14, color: colors.text },
-    itemPrice: { fontFamily: fonts.mono, fontSize: 12, color: colors.textMuted, marginTop: 2 },
-    itemQty: { fontFamily: fonts.monoSemibold, fontSize: 14, color: colors.text },
-    itemQtyOriginal: { textDecorationLine: "line-through", color: colors.textFaint, fontFamily: fonts.mono },
-    itemLineTotal: { fontFamily: fonts.mono, fontSize: 12, color: colors.textMuted, marginTop: 2 },
+    itemPrice: { fontFamily: fonts.medium, fontSize: 12, color: colors.textMuted, marginTop: 2 },
+    itemQty: { fontFamily: fonts.semibold, fontSize: 14, color: colors.text },
+    itemQtyOriginal: { textDecorationLine: "line-through", color: colors.textFaint, fontFamily: fonts.medium },
+    itemLineTotal: { fontFamily: fonts.medium, fontSize: 12, color: colors.textMuted, marginTop: 2 },
 
     returnButton: {
       flexDirection: "row",
