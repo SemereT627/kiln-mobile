@@ -20,7 +20,7 @@ const TABS: Record<
 };
 
 export default function TabsLayout() {
-  const { session, loading } = useAuth();
+  const { user, loading } = useAuth();
   const { colors } = useTheme();
   useAutoSync();
 
@@ -32,7 +32,7 @@ export default function TabsLayout() {
     );
   }
 
-  if (!session) {
+  if (!user) {
     return <Redirect href="/login" />;
   }
 

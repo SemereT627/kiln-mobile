@@ -1,9 +1,10 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import type { Session } from "@supabase/supabase-js";
-import { supabase } from "@/lib/supabase";
+import type { User } from "@supabase/supabase-js";
+import { getStoredUser, signOut as endSession, supabase } from "@/lib/supabase";
 
 type AuthContextValue = {
-  session: Session | null;
+  /** Stays set offline, even after the access token expires. */
+  user: User | null;
   loading: boolean;
   signIn: (email: string, password: string) => Promise<{ error: string | null }>;
   signOut: () => Promise<void>;
@@ -12,20 +13,23 @@ type AuthContextValue = {
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [session, setSession] = useState<Session | null>(null);
+  const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => {
-      setSession(data.session);
-      setLoading(false);
-    });
+    // Same person, same object: a token refresh must not re-run effects.
+    const update = (next: User | null) =>
+      setUser((prev) => (prev?.id === next?.id ? prev : next));
 
-    const { data: subscription } = supabase.auth.onAuthStateChange(
-      (_event, newSession) => {
-        setSession(newSession);
-      },
-    );
+    getStoredUser()
+      .then(update)
+      .finally(() => setLoading(false));
+
+    const { data: subscription } = supabase.auth.onAuthStateChange((_event, session) => {
+      // No session can also mean "offline", so ask the phone before signing out.
+      if (session) update(session.user);
+      else getStoredUser().then(update);
+    });
 
     return () => subscription.subscription.unsubscribe();
   }, []);
@@ -39,11 +43,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   async function signOut() {
-    await supabase.auth.signOut();
+    await endSession();
+    setUser(null);
   }
 
   return (
-    <AuthContext.Provider value={{ session, loading, signIn, signOut }}>
+    <AuthContext.Provider value={{ user, loading, signIn, signOut }}>
       {children}
     </AuthContext.Provider>
   );

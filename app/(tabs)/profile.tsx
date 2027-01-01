@@ -44,7 +44,7 @@ export default function ProfileScreen() {
   const insets = useSafeAreaInsets();
   const { colors, scheme, toggleTheme } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
-  const { session, signOut } = useAuth();
+  const { user, signOut } = useAuth();
   const [fullName, setFullName] = useState<string | null>(null);
   const [role, setRole] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -82,12 +82,12 @@ export default function ProfileScreen() {
   ];
 
   const loadProfile = useCallback(async () => {
-    if (!session) return;
+    if (!user) return;
     setLoadError(false);
     const { data, error } = await supabase
       .from("user_profiles")
       .select("full_name, role")
-      .eq("id", session.user.id)
+      .eq("id", user.id)
       .single();
     if (error) {
       setLoadError(true);
@@ -96,7 +96,7 @@ export default function ProfileScreen() {
       setRole(data?.role ?? null);
     }
     setLoading(false);
-  }, [session]);
+  }, [user]);
 
   useEffect(() => {
     loadProfile();
@@ -109,8 +109,8 @@ export default function ProfileScreen() {
     setRefreshing(false);
   }
 
-  const initials = initialsFrom(fullName, session?.user.email);
-  const memberSince = formatMemberSince(session?.user.created_at);
+  const initials = initialsFrom(fullName, user?.email);
+  const memberSince = formatMemberSince(user?.created_at);
 
   return (
     <View style={styles.container}>
@@ -139,7 +139,7 @@ export default function ProfileScreen() {
             ) : loadError ? (
               <>
                 <Text style={styles.name} numberOfLines={1}>
-                  {session?.user.email}
+                  {user?.email}
                 </Text>
                 <Pressable style={styles.retryInline} onPress={loadProfile} hitSlop={8}>
                   <Ionicons name="refresh" size={13} color={colors.primaryText} />
@@ -159,7 +159,7 @@ export default function ProfileScreen() {
                   )}
                 </View>
                 <Text style={styles.email} numberOfLines={1}>
-                  {session?.user.email}
+                  {user?.email}
                 </Text>
               </>
             )}

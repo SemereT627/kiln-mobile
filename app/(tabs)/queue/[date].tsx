@@ -38,6 +38,10 @@ export default function QueueDayScreen() {
     await reload();
   }
 
+  function handleEdit(clientId: string) {
+    router.navigate({ pathname: "/(tabs)", params: { edit: clientId } });
+  }
+
   return (
     <View style={styles.container}>
       <View style={[styles.header, { paddingTop: insets.top + 12 }]}>
@@ -79,11 +83,11 @@ export default function QueueDayScreen() {
           </View>
         }
         renderItem={({ item, index }) => (
-          <OrderCard order={item} index={index} onPress={setSelectedOrder} onDiscard={handleDiscard} />
+          <OrderCard order={item} index={index} onPress={setSelectedOrder} onDiscard={handleDiscard} onEdit={handleEdit} />
         )}
       />
 
-      <OrderDetailSheet order={selectedOrder} onClose={() => setSelectedOrder(null)} onDiscard={handleDiscard} />
+      <OrderDetailSheet order={selectedOrder} onClose={() => setSelectedOrder(null)} onDiscard={handleDiscard} onEdit={handleEdit} />
     </View>
   );
 }

@@ -1,7 +1,7 @@
 import { useCallback, useState } from "react";
 import { useFocusEffect } from "expo-router";
 import { getAllOrders, type PendingOrder } from "@/lib/db";
-import { refreshOrderApprovalStatuses, runOrderSync, type ServerOrder } from "@/lib/sync";
+import { onOrdersChanged, refreshOrderApprovalStatuses, runOrderSync, type ServerOrder } from "@/lib/sync";
 
 /** Turns a cross-device server order into the same shape the UI already
  * knows how to render — there's no local original on this device to diff
@@ -62,6 +62,7 @@ export function useOrders() {
     useCallback(() => {
       loadLocal();
       refresh();
+      return onOrdersChanged(refresh);
     }, [loadLocal, refresh]),
   );
 

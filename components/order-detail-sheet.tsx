@@ -15,10 +15,12 @@ export function OrderDetailSheet({
   order,
   onClose,
   onDiscard,
+  onEdit,
 }: {
   order: PendingOrder | null;
   onClose: () => void;
   onDiscard: (clientId: string) => void;
+  onEdit: (clientId: string) => void;
 }) {
   const insets = useSafeAreaInsets();
   const { colors, scheme } = useTheme();
@@ -169,6 +171,16 @@ export function OrderDetailSheet({
               <Text style={styles.reason}>
                 {REASON_LABEL[shown.failReason ?? ""] ?? "This order could not be synced."}
               </Text>
+              <Pressable
+                style={styles.returnButton}
+                onPress={() => {
+                  onEdit(shown.clientId);
+                  onClose();
+                }}
+              >
+                <Ionicons name="create-outline" size={16} color={colors.ink} />
+                <Text style={styles.returnButtonText}>Edit and resend</Text>
+              </Pressable>
               <Pressable
                 style={styles.discardButton}
                 onPress={() => {

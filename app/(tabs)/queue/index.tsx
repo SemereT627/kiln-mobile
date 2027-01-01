@@ -75,6 +75,10 @@ export default function QueueScreen() {
     await reload();
   }
 
+  function handleEdit(clientId: string) {
+    router.navigate({ pathname: "/(tabs)", params: { edit: clientId } });
+  }
+
   async function handleRetrySync() {
     // Covers the common case (transient network blip, token already
     // refreshed) without forcing a full logout when that isn't necessary —
@@ -157,7 +161,7 @@ export default function QueueScreen() {
           }
           if (item.kind === "order") {
             return (
-              <OrderCard order={item.order} index={item.index} onPress={setSelectedOrder} onDiscard={handleDiscard} />
+              <OrderCard order={item.order} index={item.index} onPress={setSelectedOrder} onDiscard={handleDiscard} onEdit={handleEdit} />
             );
           }
           if (item.kind === "earlier-label") {
@@ -193,7 +197,7 @@ export default function QueueScreen() {
         }}
       />
 
-      <OrderDetailSheet order={selectedOrder} onClose={() => setSelectedOrder(null)} onDiscard={handleDiscard} />
+      <OrderDetailSheet order={selectedOrder} onClose={() => setSelectedOrder(null)} onDiscard={handleDiscard} onEdit={handleEdit} />
     </View>
   );
 }
