@@ -7,8 +7,7 @@ import { useTheme } from "@/context/theme-context";
 import { supabase } from "@/lib/supabase";
 import { useOrders } from "@/hooks/use-orders";
 import { orderTotal } from "@/components/order-card";
-import { HalfGauge } from "@/components/half-gauge";
-import { DashedLine, IconChip, PillTabs, ScreenHeader, money } from "@/components/moonrow";
+import { Divider, IconChip, PillTabs, ScreenHeader, money } from "@/components/moonrow";
 import { fonts, radius, type ThemeColors } from "@/constants/theme";
 
 const ROLE_LABEL: Record<string, string> = {
@@ -177,17 +176,9 @@ export default function ProfileScreen() {
 
         <View style={styles.statsCard}>
           <View style={styles.cardHead}>
-            <IconChip icon="speedometer-outline" />
+            <IconChip icon="receipt-outline" />
             <Text style={styles.cardHeadTitle}>My orders</Text>
             <PillTabs options={PERIODS} value={period} onChange={setPeriod} size="sm" />
-          </View>
-
-          <View style={{ marginTop: 20 }}>
-            <HalfGauge
-              segments={statusCols.map((c) => ({ value: c.count, color: c.color }))}
-              total={stats.total}
-              label={stats.total === 1 ? "Order" : "Orders"}
-            />
           </View>
 
           <View style={styles.statCols}>
@@ -216,7 +207,7 @@ export default function ProfileScreen() {
                 <Text style={styles.infoLabel}>Member since</Text>
                 <Text style={styles.infoValue}>{memberSince}</Text>
               </View>
-              <DashedLine />
+              <Divider />
             </>
           )}
           <View style={styles.infoRow}>
@@ -227,13 +218,13 @@ export default function ProfileScreen() {
                 : "Not yet"}
             </Text>
           </View>
-          <DashedLine />
+          <Divider />
           <View style={styles.infoRow}>
             <Text style={styles.infoLabel}>Dark theme</Text>
             <Switch
               value={scheme === "dark"}
               onValueChange={toggleTheme}
-              trackColor={{ false: colors.border, true: colors.primary }}
+              trackColor={{ false: colors.border, true: colors.primaryText }}
               thumbColor="#fff"
               accessibilityLabel="Dark theme"
             />
@@ -266,11 +257,11 @@ function makeStyles(colors: ThemeColors) {
       width: 56,
       height: 56,
       borderRadius: radius.pill,
-      backgroundColor: colors.ink,
+      backgroundColor: "#143c43",
       alignItems: "center",
       justifyContent: "center",
     },
-    avatarText: { fontFamily: fonts.semibold, fontSize: 18, color: colors.onInk },
+    avatarText: { fontFamily: fonts.semibold, fontSize: 18, color: "#d3f29a" },
     nameRow: { flexDirection: "row", alignItems: "center", gap: 8 },
     name: { flexShrink: 1, fontFamily: fonts.semibold, fontSize: 17, color: colors.text },
     email: { fontFamily: fonts.regular, fontSize: 13, color: colors.textMuted, marginTop: 3 },
@@ -304,7 +295,7 @@ function makeStyles(colors: ThemeColors) {
     statCol: { flex: 1, alignItems: "center", paddingTop: 12, paddingBottom: 10 },
     statColMiddle: { borderLeftWidth: 1, borderRightWidth: 1, borderColor: colors.border },
     statLabel: { fontFamily: fonts.regular, fontSize: 13, color: colors.text },
-    statValue: { fontFamily: fonts.monoSemibold, fontSize: 15, color: colors.text },
+    statValue: { fontFamily: fonts.semibold, fontSize: 15, color: colors.text },
     statBar: { marginTop: 6, width: 16, height: 2, borderRadius: radius.pill },
     valueStrip: {
       flexDirection: "row",
@@ -316,8 +307,8 @@ function makeStyles(colors: ThemeColors) {
       backgroundColor: colors.surfaceMuted,
     },
     valueLabel: { fontFamily: fonts.regular, fontSize: 13, color: colors.textMuted },
-    valueAmount: { flexShrink: 1, fontFamily: fonts.monoSemibold, fontSize: 18, color: colors.text },
-    valueUnit: { fontFamily: fonts.mono, fontSize: 12, color: colors.textMuted },
+    valueAmount: { flexShrink: 1, fontFamily: fonts.semibold, fontSize: 18, color: colors.text },
+    valueUnit: { fontFamily: fonts.medium, fontSize: 12, color: colors.textMuted },
 
     infoCard: { backgroundColor: colors.surface, borderRadius: radius.card, paddingHorizontal: 16 },
     infoRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", minHeight: 52, gap: 12 },

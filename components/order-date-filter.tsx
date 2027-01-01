@@ -293,7 +293,7 @@ function makeStyles(colors: ThemeColors) {
     actions: { flexDirection: "row", gap: 10 },
     button: { flex: 1, height: 52, borderRadius: radius.pill, alignItems: "center", justifyContent: "center" },
     buttonPrimary: { backgroundColor: colors.primary },
-    buttonPrimaryText: { fontFamily: fonts.semibold, fontSize: 15, color: "#fff" },
+    buttonPrimaryText: { fontFamily: fonts.semibold, fontSize: 15, color: colors.onPrimary },
     buttonOutline: { borderWidth: 1, borderColor: colors.ink },
     buttonOutlineText: { fontFamily: fonts.semibold, fontSize: 15, color: colors.ink },
   });

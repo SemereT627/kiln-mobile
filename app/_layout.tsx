@@ -5,7 +5,6 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import * as SplashScreen from "expo-splash-screen";
 import { useFonts } from "expo-font";
 import { Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold } from "@expo-google-fonts/inter";
-import { GeistMono_500Medium, GeistMono_600SemiBold } from "@expo-google-fonts/geist-mono";
 import { AuthProvider } from "@/context/auth-context";
 import { ThemeProvider, useTheme } from "@/context/theme-context";
 import { UpdateBanner } from "@/components/update-banner";
@@ -43,8 +42,6 @@ export default function RootLayout() {
     Inter_500Medium,
     Inter_600SemiBold,
     Inter_700Bold,
-    GeistMono_500Medium,
-    GeistMono_600SemiBold,
   });
   const ready = fontsLoaded || !!fontError;
 

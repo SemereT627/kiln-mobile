@@ -106,8 +106,8 @@ function makeStyles(colors: ThemeColors) {
     },
     headerTitle: { fontFamily: fonts.bold, fontSize: 22, color: colors.text, letterSpacing: -0.4 },
     headerSub: { fontFamily: fonts.regular, fontSize: 13, color: colors.textMuted, marginTop: 2 },
-    headerTotal: { flexShrink: 1, fontFamily: fonts.monoSemibold, fontSize: 16, color: colors.text },
-    headerUnit: { fontFamily: fonts.mono, fontSize: 12, color: colors.textMuted },
+    headerTotal: { flexShrink: 1, fontFamily: fonts.semibold, fontSize: 16, color: colors.text },
+    headerUnit: { fontFamily: fonts.medium, fontSize: 12, color: colors.textMuted },
     emptyWrap: { alignItems: "center", paddingHorizontal: 32, gap: 4, flex: 1, justifyContent: "center" },
     emptyTitle: { fontFamily: fonts.semibold, fontSize: 15, color: colors.text, marginTop: 12 },
   });
