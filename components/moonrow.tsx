@@ -78,7 +78,8 @@ export function PillTabs<T extends string>({
   style,
 }: {
   options: readonly { value: T; label: string }[];
-  value: T;
+  /** Undefined: nothing chosen yet. */
+  value: T | undefined;
   onChange: (value: T) => void;
   size?: "sm" | "md";
   style?: ViewStyle;

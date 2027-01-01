@@ -197,7 +197,7 @@ export default function QueueScreen() {
         }}
       />
 
-      <OrderDetailSheet order={selectedOrder} onClose={() => setSelectedOrder(null)} onDiscard={handleDiscard} onEdit={handleEdit} />
+      <OrderDetailSheet order={selectedOrder} onClose={() => setSelectedOrder(null)} onDiscard={handleDiscard} onEdit={handleEdit} onChanged={refresh} />
     </View>
   );
 }
@@ -221,8 +221,8 @@ function DaySummary({
   const approved = orders.filter((o) => o.approvalStatus === "approved").length;
   const rejected = orders.filter((o) => o.approvalStatus === "rejected").length;
   const cols = [
-    { label: "Awaiting", value: awaiting, color: colors.ink },
-    { label: "Approved", value: approved, color: colors.chartApproved },
+    { label: "Not checked", value: awaiting, color: colors.ink },
+    { label: "Checked", value: approved, color: colors.chartApproved },
     { label: "Rejected", value: rejected, color: colors.chartRejected },
   ];
 

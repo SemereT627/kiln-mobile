@@ -56,6 +56,11 @@ function getDb() {
         // phone neither sees nor syncs (under their own name) the first
         // seller's orders.
         "ALTER TABLE pending_orders ADD COLUMN user_id TEXT",
+        // Null while the goods are still in the shop.
+        "ALTER TABLE pending_orders ADD COLUMN goods_left_at TEXT",
+        // Null on orders queued before prices could be agreed: those had only
+        // the catalog price, which the server looks up itself.
+        "ALTER TABLE pending_order_items ADD COLUMN agreed_price REAL",
       ]) {
         try {
           await db.execAsync(alterStatement);
@@ -92,6 +97,9 @@ export type CachedCeramic = {
   measurementUnit: string;
   pricePerUnit: number | null;
   currentStock: number;
+  /** Stock not held for waiting orders. Missing in catalogs saved by older versions. */
+  availableStock?: number;
+  piecesPerBox?: number | null;
   imageUrl: string | null;
 };
 
@@ -125,7 +133,9 @@ export type OrderCartItem = {
   ceramicId: string;
   ceramicName: string;
   quantity: number;
+  /** The price agreed with the customer, normally the catalog price. */
   priceAtSale: number | null;
+  agreedPrice?: number | null;
   /** Set once the admin's approval differs from what was submitted — see
    * applyOrderItemAdjustments. Absent until a post-approval sync writes it. */
   finalQuantity?: number | null;
@@ -142,6 +152,7 @@ export type PendingOrder = {
   failReason: string | null;
   approvalStatus: OrderApprovalStatus | null;
   rejectionReason: string | null;
+  goodsLeftAt: string | null;
   createdAt: string;
   items: OrderCartItem[];
 };
@@ -157,6 +168,7 @@ type PendingOrderRow = {
   fail_reason: string | null;
   approval_status: OrderApprovalStatus | null;
   rejection_reason: string | null;
+  goods_left_at: string | null;
   created_at: string;
 };
 
@@ -168,6 +180,7 @@ type PendingOrderItemRow = {
   ceramic_name: string;
   quantity: number;
   price_at_sale: number | null;
+  agreed_price: number | null;
   final_quantity: number | null;
   final_price_at_sale: number | null;
 };
@@ -183,6 +196,7 @@ function rowToOrder(row: PendingOrderRow, items: OrderCartItem[]): PendingOrder 
     failReason: row.fail_reason,
     approvalStatus: row.approval_status,
     rejectionReason: row.rejection_reason,
+    goodsLeftAt: row.goods_left_at,
     createdAt: row.created_at,
     items,
   };
@@ -197,6 +211,7 @@ export async function enqueueOrder(input: {
   paymentMethod: PaymentMethod;
   bankAccount: string | null;
   notes: string | null;
+  goodsLeftAt?: string | null;
   items: OrderCartItem[];
   replaces?: string | null;
 }) {
@@ -216,23 +231,24 @@ export async function enqueueOrder(input: {
     }
     await db.runAsync(
       `INSERT INTO pending_orders
-        (client_id, user_id, payment_method, bank_account, notes, status, created_at)
-       VALUES (?, ?, ?, ?, ?, 'pending', ?)`,
+        (client_id, user_id, payment_method, bank_account, notes, goods_left_at, status, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, 'pending', ?)`,
       [
         input.clientId,
         userId,
         input.paymentMethod,
         input.bankAccount,
         input.notes,
+        input.goodsLeftAt ?? null,
         replaced?.created_at ?? new Date().toISOString(),
       ],
     );
     for (const item of input.items) {
       await db.runAsync(
         `INSERT INTO pending_order_items
-          (order_client_id, ceramic_id, ceramic_name, quantity, price_at_sale)
-         VALUES (?, ?, ?, ?, ?)`,
-        [input.clientId, item.ceramicId, item.ceramicName, item.quantity, item.priceAtSale],
+          (order_client_id, ceramic_id, ceramic_name, quantity, price_at_sale, agreed_price)
+         VALUES (?, ?, ?, ?, ?, ?)`,
+        [input.clientId, item.ceramicId, item.ceramicName, item.quantity, item.priceAtSale, item.priceAtSale],
       );
     }
   });
@@ -256,6 +272,7 @@ async function attachOrderItems(
           ceramicName: r.ceramic_name,
           quantity: r.quantity,
           priceAtSale: r.price_at_sale,
+          agreedPrice: r.agreed_price,
           finalQuantity: r.final_quantity,
           finalPriceAtSale: r.final_price_at_sale,
         })),
@@ -338,25 +355,35 @@ export async function discardOrder(clientId: string) {
   });
 }
 
+/** The goods of an order that is still waiting to be sent have left. False when
+ * it was already sent (or is being sent), so the server has to be told instead. */
+export async function setOrderGoodsLeft(clientId: string, leftAt: string): Promise<boolean> {
+  const db = await getDb();
+  const result = await db.runAsync(
+    "UPDATE pending_orders SET goods_left_at = ? WHERE client_id = ? AND status IN ('pending', 'rejected')",
+    [leftAt, clientId],
+  );
+  return result.changes > 0;
+}
+
 /** Updates the server-side approval status for synced orders, matched by
  * client_id — called after a GET /api/orders?mine=1 refresh. */
 export async function updateOrderApprovalStatuses(
-  updates: { clientId: string; approvalStatus: OrderApprovalStatus; rejectionReason: string | null }[],
+  updates: { clientId: string; approvalStatus: OrderApprovalStatus; rejectionReason: string | null; goodsLeftAt: string | null }[],
 ) {
   const db = await getDb();
   for (const u of updates) {
     await db.runAsync(
-      "UPDATE pending_orders SET approval_status = ?, rejection_reason = ? WHERE client_id = ?",
-      [u.approvalStatus, u.rejectionReason, u.clientId],
+      "UPDATE pending_orders SET approval_status = ?, rejection_reason = ?, goods_left_at = ? WHERE client_id = ?",
+      [u.approvalStatus, u.rejectionReason, u.goodsLeftAt, u.clientId],
     );
   }
 }
 
-/** Writes back the admin-approved final quantity/price for an order's line
+/** Writes back the corrected quantity/price for an order's line
  * items, matched to local rows by ceramicId within the order (there's no
- * per-item server id synced to the device). Called on every refresh for any
- * already-approved order (level-triggered, not just on the pending→approved
- * transition) — safe because it's idempotent, always overwriting with the
+ * per-item server id synced to the device). Called on every refresh for
+ * every order that was not rejected — safe because it's idempotent, always overwriting with the
  * current server values rather than accumulating. See
  * refreshOrderApprovalStatuses. */
 export async function applyOrderItemAdjustments(

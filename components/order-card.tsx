@@ -24,8 +24,8 @@ export function getApprovalMap(
   colors: ThemeColors,
 ): Record<NonNullable<PendingOrder["approvalStatus"]>, { label: string; color: string; bg: string }> {
   return {
-    pending: { label: "Awaiting approval", color: colors.warning, bg: colors.warningSoft },
-    approved: { label: "Approved", color: colors.success, bg: colors.successSoft },
+    pending: { label: "Not checked yet", color: colors.warning, bg: colors.warningSoft },
+    approved: { label: "Checked", color: colors.success, bg: colors.successSoft },
     rejected: { label: "Rejected", color: colors.danger, bg: colors.dangerSoft },
   };
 }
@@ -55,6 +55,12 @@ export function orderRef(clientId: string) {
  * (e.g. 35.459999999999994) — always display at most 2 decimal places. */
 export function formatQty(value: number) {
   return (Math.round(value * 100) / 100).toString();
+}
+
+/** Whether the goods left the shop, and on which day. */
+export function goodsLabel(order: PendingOrder) {
+  if (!order.goodsLeftAt) return "Goods still in the shop";
+  return `Goods left ${new Date(order.goodsLeftAt).toLocaleDateString(undefined, { month: "short", day: "numeric" })}`;
 }
 
 /** Order total with the admin's final quantity/price where they changed it. */
@@ -149,7 +155,6 @@ export function OrderCard({
         </View>
         <Text style={styles.totalsSub}>
           {order.items.length} item{order.items.length !== 1 ? "s" : ""} · {formatQty(quantity)} m²
-          {order.approvalStatus !== "approved" ? " · estimated until approved" : ""}
         </Text>
 
         <Divider />
@@ -178,6 +183,15 @@ export function OrderCard({
             <Text style={styles.moreItems}>+{order.items.length - 2} more · tap to view all</Text>
           )}
         </View>
+
+        {order.approvalStatus !== "rejected" && (
+          <StatusPill
+            label={goodsLabel(order)}
+            icon={order.goodsLeftAt ? "checkmark-outline" : "time-outline"}
+            color={order.goodsLeftAt ? colors.text : colors.warning}
+            bg={order.goodsLeftAt ? colors.surfaceMuted : colors.warningSoft}
+          />
+        )}
 
         {order.status === "synced" && order.approvalStatus && (
           <StatusPill

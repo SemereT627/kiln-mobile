@@ -71,7 +71,12 @@ export async function runOrderSync(): Promise<{ synced: number; rejected: number
           paymentMethod: o.paymentMethod,
           bankAccount: o.bankAccount,
           notes: o.notes,
-          items: o.items.map((i) => ({ ceramicId: i.ceramicId, quantity: i.quantity })),
+          goodsLeftAt: o.goodsLeftAt,
+          items: o.items.map((i) => ({
+            ceramicId: i.ceramicId,
+            quantity: i.quantity,
+            agreedPrice: i.agreedPrice ?? null,
+          })),
         })),
       }),
     });
@@ -128,6 +133,7 @@ export type ServerOrder = {
   clientId: string | null;
   status: "pending" | "approved" | "rejected";
   rejectionReason: string | null;
+  goodsLeftAt: string | null;
   paymentMethod: "cash" | "bank_transfer" | "credit";
   bankAccount: string | null;
   notes: string | null;
@@ -177,6 +183,7 @@ export async function refreshOrderApprovalStatuses(): Promise<ServerOrder[] | nu
         clientId: o.clientId as string,
         approvalStatus: o.status,
         rejectionReason: o.rejectionReason,
+        goodsLeftAt: o.goodsLeftAt ?? null,
       }));
     await updateOrderApprovalStatuses(updates);
 
@@ -187,7 +194,7 @@ export async function refreshOrderApprovalStatuses(): Promise<ServerOrder[] | nu
         // committed — this refresh is the fallback path either way.
         await setOrderServerId(order.clientId, order.id);
       }
-      if (order.status === "approved" && order.clientId) {
+      if (order.status !== "rejected" && order.clientId) {
         await applyOrderItemAdjustments(order.clientId, order.items ?? []);
       }
     }
